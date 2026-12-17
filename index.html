@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emberward, mappa 3D</title>
+<meta name="claude:search" content="Mappa fantasy 3D interattiva del mondo di Emberward, con le regioni Pleana, Gliecia, Asnaria, Ysmal, Vublus, Bruso e Acrar. Si ruota e si ingrandisce il rilievo, si cliccano regioni, città e luoghi misteriosi per leggerne la descrizione in un pannello laterale. Stile notturno da atlante di gioco di ruolo, con vulcano fumante, neve e nebbie animate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1a24;--sea:#14303f;--panel:#101f2a;--ink:#ece3cf;--mute:#a9b4b8;--gold:#e2b75e;--ember:#ff6a2b;--line:#2a4250}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 16px;background:linear-gradient(#0c1a24f2,#0c1a2400)}
+header h1{font-size:26px;letter-spacing:.04em;color:var(--gold);white-space:nowrap;cursor:pointer}
+nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;min-height:40px;padding:6px 14px;border-radius:20px;border:1px solid var(--line);background:#0f222ecc;font-size:15px;display:flex;align-items:center;gap:7px}
+nav button i{width:10px;height:10px;border-radius:50%;display:block}
+nav button[aria-pressed=true]{border-color:var(--gold);background:#2a2412;color:#fff}
+</style>
+<header>
+  <h1 id="home" title="Panoramica">Emberward</h1>
+  <nav id="nav" aria-label="Regioni"></nav>
+</header>
+
+<style>
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.mk{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;transform-origin:50% 100%;cursor:pointer;white-space:nowrap}
+.mk b{display:block;width:12px;height:12px;border-radius:50%;background:#e9dfc6;border:2px solid #3b2a14;box-shadow:0 0 0 2px #0006}
+.mk.capital b{width:16px;height:16px;background:var(--gold);border-color:#4a3410}
+.mk.minor b{width:8px;height:8px;background:#cfc6ae}
+.mk.land b{width:12px;height:12px;border-radius:2px;transform:rotate(45deg);background:#b98cff;border-color:#2b1650;box-shadow:0 0 10px #b98cffaa}
+.mk span{margin-top:3px;font-size:13px;font-weight:700;padding:1px 7px;border-radius:4px;background:#0b161ecc;color:#f4ecd8;text-shadow:0 1px 2px #000}
+.mk.capital span{font-family:Cinzel,serif;font-size:14px;color:var(--gold)}
+.mk.land span{color:#dcc8ff;font-weight:500}
+.mk.hyp span::after{content:" *";color:var(--mute)}
+.mk.hidetext span{display:none}
+.mk:hover span,.mk.sel span{display:block;background:#2a2412}
+.mk.sel b{outline:2px solid #fff;outline-offset:2px}
+.rl{position:absolute;left:0;top:0;font-family:Cinzel,serif;font-weight:700;font-size:24px;letter-spacing:.12em;color:#fff7e3;text-shadow:0 2px 6px #000,0 0 18px #000a;pointer-events:none;white-space:nowrap}
+</style>
+<div id="stage" aria-label="Mappa 3D di Emberward"></div>
+<div id="grade"></div>
+<svg id="compass" viewBox="-50 -50 100 100" aria-hidden="true"><g id="crose"><circle r="47" fill="#efe3c2e6" stroke="#5a3a1e" stroke-width="1.6"/><circle r="41" fill="none" stroke="#5a3a1e" stroke-width=".7"/><circle r="30" fill="none" stroke="#5a3a1e" stroke-width=".5" stroke-dasharray="2 2"/><g transform="rotate(45)"><polygon points="0,-24 3.5,-3.5 0,0" fill="#7a2416"/><polygon points="0,-24 -3.5,-3.5 0,0" fill="#f1e4c2" stroke="#2e1f10" stroke-width=".5"/></g><g transform="rotate(135)"><polygon points="0,-24 3.5,-3.5 0,0" fill="#7a2416"/><polygon points="0,-24 -3.5,-3.5 0,0" fill="#f1e4c2" stroke="#2e1f10" stroke-width=".5"/></g><g transform="rotate(225)"><polygon points="0,-24 3.5,-3.5 0,0" fill="#7a2416"/><polygon points="0,-24 -3.5,-3.5 0,0" fill="#f1e4c2" stroke="#2e1f10" stroke-width=".5"/></g><g transform="rotate(315)"><polygon points="0,-24 3.5,-3.5 0,0" fill="#7a2416"/><polygon points="0,-24 -3.5,-3.5 0,0" fill="#f1e4c2" stroke="#2e1f10" stroke-width=".5"/></g><g transform="rotate(0)"><polygon points="0,-38 5,-5 0,0" fill="#2e1f10"/><polygon points="0,-38 -5,-5 0,0" fill="#e6c46a" stroke="#2e1f10" stroke-width=".6"/></g><g transform="rotate(90)"><polygon points="0,-38 5,-5 0,0" fill="#2e1f10"/><polygon points="0,-38 -5,-5 0,0" fill="#e6c46a" stroke="#2e1f10" stroke-width=".6"/></g><g transform="rotate(180)"><polygon points="0,-38 5,-5 0,0" fill="#2e1f10"/><polygon points="0,-38 -5,-5 0,0" fill="#e6c46a" stroke="#2e1f10" stroke-width=".6"/></g><g transform="rotate(270)"><polygon points="0,-38 5,-5 0,0" fill="#2e1f10"/><polygon points="0,-38 -5,-5 0,0" fill="#e6c46a" stroke="#2e1f10" stroke-width=".6"/></g><circle r="3" fill="#e6c46a" stroke="#2e1f10" stroke-width=".8"/><text y="-41.5" text-anchor="middle" dominant-baseline="middle" font-family="IM Fell English SC,serif" font-size="9" fill="#7a2416">N</text></g></svg>
+<div id="labels"></div>
+
+<style>
+#panel{position:fixed;z-index:15;right:14px;top:66px;bottom:14px;width:min(400px,calc(100vw - 28px));background:#0e1d27f0;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 20px 50px #0008}
+#panel.closed{transform:translateX(calc(100% + 30px))}
+#panel{transition:transform .35s}
+#pbody{overflow-y:auto;padding:20px 22px 26px}
+#pclose{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:#0000;font-size:22px;color:var(--mute)}
+#pbody h2{font-size:30px;color:var(--gold);margin:2px 40px 4px 0}
+#pbody h3{font-size:17px;color:var(--gold);margin:22px 0 8px}
+#pbody p{margin:0 0 12px}
+.kind{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.kind i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.motto{font-style:italic;color:#d9cdb0;border-left:3px solid var(--ember);padding-left:12px;margin:12px 0 16px}
+dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px 12px;margin:0 0 14px;font-size:15px}
+dt{color:var(--mute)}dd{margin:0}
+.places{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.places button{width:100%;text-align:left;border:1px solid var(--line);background:#132836;border-radius:8px;padding:9px 12px;min-height:44px;display:flex;gap:10px;align-items:center}
+.places button:hover{border-color:var(--gold)}
+.places small{color:var(--mute);margin-left:auto;font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:#e9dfc6}
+.dot.capital{background:var(--gold)}.dot.land{border-radius:2px;transform:rotate(45deg);background:#b98cff}
+.gods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.gods div{background:#132836;border-radius:8px;padding:8px 10px;font-size:14px}
+.gods b{display:block;font-family:Cinzel,serif;color:#fff2cf}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.back{border:1px solid var(--line);background:#132836;border-radius:20px;padding:6px 14px;min-height:40px;margin-top:6px}
+#pbtn{position:fixed;z-index:14;right:14px;top:66px;min-height:44px;padding:8px 16px;border-radius:22px;border:1px solid var(--line);background:#0e1d27f0;display:none}
+@media(max-width:760px){#panel{top:auto;left:8px;right:8px;width:auto;height:46vh;bottom:8px}#panel.closed{transform:translateY(calc(100% + 30px))}header h1{font-size:21px}}
+</style>
+<aside id="panel"><button id="pclose" aria-label="Chiudi pannello">×</button><div id="pbody"></div></aside>
+<button id="pbtn">Informazioni</button>
+
+<style>
+#tools{position:fixed;z-index:12;left:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100vw - 440px)}
+#tools label{display:flex;align-items:center;gap:7px;background:#0e1d27e6;border:1px solid var(--line);border-radius:20px;padding:6px 12px;min-height:40px;font-size:14px;cursor:pointer}
+#tools input{width:16px;height:16px;accent-color:var(--gold)}
+#hint{position:fixed;z-index:12;left:16px;bottom:64px;font-size:13px;color:var(--mute);text-shadow:0 1px 2px #000}
+@media(max-width:760px){#tools{bottom:calc(46vh + 16px);max-width:none;right:8px;left:8px}#hint{display:none}#panel.closed~#tools{bottom:14px}}
+#load{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:var(--bg);text-align:center}
+#load h2{font-size:40px;color:var(--gold)}
+#load p{color:var(--mute)}
+#load.gone{opacity:0;pointer-events:none;transition:opacity .8s}
+</style>
+<div id="hint">Trascina per ruotare · tasto destro per spostarti · rotella o pizzico per lo zoom · clic su una regione o un simbolo</div>
+<div id="tools">
+  <label><input type="checkbox" id="tCity" checked> Città</label>
+  <label><input type="checkbox" id="tLand" checked> Luoghi misteriosi</label>
+  <label><input type="checkbox" id="tFx" checked> Effetti</label>
+  <label><input type="checkbox" id="tCloud" checked> Nuvole</label>
+  <label><input type="checkbox" id="tRot"> Rotazione</label>
+</div>
+<div id="load"><div><h2>Emberward</h2><p id="lmsg">Forgiando il mondo…</p><div style="width:240px;height:4px;background:#22323c;border-radius:2px;margin:10px auto 0"><div id="lbar" style="width:2%;height:100%;background:var(--gold);border-radius:2px;transition:width .3s"></div></div></div></div>
+
+<style id="medieval">
+:root{color-scheme:light;--parch:#efe3c2;--ink2:#2e1f10;--wax:#8f2a1a;--brown:#7a5a32;--mute2:#6b5232}
+body{background:#d8c9a0}
+#stage canvas{filter:sepia(.16) saturate(.9) contrast(1.04)}
+#grade{position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(78,48,18,.5) 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .18 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");mix-blend-mode:multiply}
+header{background:linear-gradient(#2a1c11f2,#2a1c11b8 70%,#2a1c1100)}
+header h1{font-family:UnifrakturMaguntia,serif;font-size:32px;font-weight:400;color:#e6c46a;letter-spacing:.02em;text-shadow:0 2px 0 #000}
+nav button{background:linear-gradient(#f3e8cb,#dccb9e);color:var(--ink2);border:1px solid var(--brown);border-radius:4px;font-family:"IM Fell English",Georgia,serif;font-size:16px}
+nav button[aria-pressed=true]{background:linear-gradient(#a3382a,#7a2416);color:#f6e8c4;border-color:#e6c46a}
+nav button i{box-shadow:0 0 0 1px #3a2614}
+#panel{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .18 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(160deg,#f4e9cc,#e7d6ab);color:var(--ink2);border:2px solid var(--brown);border-radius:6px;box-shadow:inset 0 0 0 5px #f2e6c6,inset 0 0 0 6px #a5844f,inset 0 0 50px #b8955a55,0 20px 50px #0008}
+#pbody{font-family:"IM Fell English",Georgia,serif;font-size:17px;padding:24px 26px 28px}
+#pbody h2{font-family:UnifrakturMaguntia,serif;font-weight:400;color:#7a2416;font-size:36px}
+#pbody h3{font-family:"IM Fell English SC",Georgia,serif;font-weight:400;color:#7a2416;font-size:20px;border-bottom:1px solid #b79c6c;padding-bottom:3px}
+#pbody p:first-letter{}
+.kind{color:var(--mute2)}.kind i{box-shadow:0 0 0 1px #3a2614}
+.motto{color:#4a3520;border-left-color:var(--wax)}
+dt{color:var(--mute2)}
+.places button{background:#f8efd6;border:1px solid #b79c6c;color:var(--ink2);border-radius:3px;font-family:inherit;font-size:16px}
+.places button:hover{border-color:var(--wax);background:#fff7df}
+.places small{color:#7a6142}
+.dot{background:#f1e4c2;box-shadow:0 0 0 1.5px #3a2614}.dot.capital{background:#e3bd5c}.dot.land{background:var(--wax)}
+.gods div{background:#f8efd6;border:1px solid #c9b183;border-radius:3px}
+.gods b{font-family:"IM Fell English SC",Georgia,serif;font-weight:400;color:#7a2416;font-size:16px}
+.note{color:var(--mute2)}
+.back{background:#f8efd6;border:1px solid #b79c6c;color:var(--ink2);border-radius:3px;font-family:inherit}
+#pclose{color:var(--mute2)}
+#pbtn{background:linear-gradient(#f3e8cb,#dccb9e);color:var(--ink2);border:1px solid var(--brown);border-radius:4px;font-family:"IM Fell English",serif}
+#tools label{background:linear-gradient(#f3e8cbee,#dccb9eee);color:var(--ink2);border:1px solid var(--brown);border-radius:4px;font-family:"IM Fell English",serif;font-size:15px}
+#tools input{accent-color:#8f2a1a}
+#hint{color:#2e1f10;text-shadow:0 0 4px #f3e6c4,0 0 8px #f3e6c4;font-family:"IM Fell English",serif;font-size:14px}
+#load{background:radial-gradient(#f1e5c6,#cdb889)}#load h2{font-family:UnifrakturMaguntia,serif;font-weight:400;font-size:56px;color:#7a2416}#load p{color:#5a4228;font-family:"IM Fell English",serif;font-style:italic}
+#lbar{background:#8f2a1a!important}
+.mk b{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='7' fill='%23f1e4c2' stroke='%233a2614' stroke-width='2.5'/%3E%3C/svg%3E") center/contain no-repeat;border:0;border-radius:0;box-shadow:none;width:11px;height:11px;filter:drop-shadow(0 1px 1px #0009)}
+.mk.city b{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 22V10H5V4h3v2h2V4h4v2h2V4h3v6h-2v12z' fill='%23f1e4c2' stroke='%233a2614' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M10.5 22v-4a1.5 1.5 0 0 1 3 0v4' fill='%233a2614'/%3E%3C/svg%3E");width:20px;height:20px}
+.mk.capital b{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 22V10h2V7h2v3h2V7h2v3h4V7h2v3h2V7h2v3h2v12h-7v-5a2.5 2.5 0 0 0-5 0v5z' fill='%23e3bd5c' stroke='%233a2614' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M12 2v5M12 2l4 1.5-4 1.5' fill='%239e2a1a' stroke='%233a2614' stroke-width='1'/%3E%3C/svg%3E");width:26px;height:26px;border:0}
+.mk.minor b{width:9px;height:9px}
+.mk.land b{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.2 1.8 2.8-.5 1.1 2.6 2.6 1.1-.5 2.8 1.8 2.2-1.8 2.2.5 2.8-2.6 1.1-1.1 2.6-2.8-.5L12 22.5l-2.2-1.8-2.8.5-1.1-2.6-2.6-1.1.5-2.8L2 12.5l1.8-2.2-.5-2.8 2.6-1.1 1.1-2.6 2.8.5z' fill='%23a32a1c' stroke='%235a140c' stroke-width='1'/%3E%3Cpolygon points='12,6.5 13.6,10.3 17.5,10.6 14.5,13.1 15.4,17 12,14.9 8.6,17 9.5,13.1 6.5,10.6 10.4,10.3' fill='%23f0d9a0'/%3E%3C/svg%3E");width:19px;height:19px;transform:none;border:0;box-shadow:none}
+.mk span{background:#f1e4c2;color:var(--ink2);border:1px solid var(--brown);border-radius:2px;font-family:"IM Fell English",Georgia,serif;font-weight:400;font-size:14px;text-shadow:none;box-shadow:0 1px 3px #0006}
+.mk.capital span{font-family:"IM Fell English SC",Georgia,serif;font-size:16px;color:#7a2416}
+.mk.land span{color:#7a2416;font-style:italic;font-weight:400}
+.mk:hover span,.mk.sel span{background:#fff6dc}
+.mk.hyp span::after{color:#9a7442}
+.mk.sel b{outline:none;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px #ffe9a8)}
+.rl{font-family:"IM Fell English SC",Georgia,serif;font-weight:400;color:#3a2614;letter-spacing:.28em;text-shadow:0 0 3px #f3e6c4,0 0 7px #f3e6c4,0 0 14px #efe3c2}
+.rl.deco{font-family:"IM Fell English",Georgia,serif;font-style:italic;letter-spacing:.04em;color:#5a3a1e;font-size:19px!important}
+.mk b,.mk.land b,.mk.capital b,.mk.minor b{background-color:transparent!important;border:0!important;box-shadow:none!important}
+#compass{position:fixed;z-index:6;left:14px;top:70px;width:92px;height:92px;pointer-events:none;filter:drop-shadow(0 2px 3px #0007)}
+@media(max-width:760px){#compass{width:64px;height:64px}header h1{font-size:26px}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+/* ============ DATI DAL MANUALE DEL GIOCATORE ============ */
+const REG = {
+ 1:{key:"pleana",cap:"Thirim",name:"Pleana",color:"#b8bd5a",zoom:70,at:[720,420],label:[700,150],
+   motto:"Il più vasto e popoloso dei regni umani, cuore della Corona.",
+   facts:[["Capitale","Thirim (politica), Alowfel (religiosa)"],["Sovrani","Regina Elenora Valerius, «La Rosa d'Acciaio», e Re Aldren IV Valerius, «Il Leone d'Oro»"],["Stemma","Leone dorato rampante su scudo azzurro, circondato da una corona di spighe"],["Popoli","Soprattutto Umani; anche Halfling, Gnomi, Orchi, Dragonidi"],["Fede","Tutti e sette gli dèi, il Pantheon della Corona"],["Moneta","Chicco (rame) e Spiga (argento e oro chiaro). Motto: «Dal raccolto nasce la forza»"]],
+   desc:["Immensa regione continentale: altipiani, catene rocciose, foreste secolari e coste frastagliate. Il cuore è il Bassopiano Centrale, colline fertili e pianure dorate ricche di minerali magici, solcate da fiumi navigabili che portano a ovest verso Linde e a sud fino a Tavas.",
+     "A nord si alzano i Denti di Minorn, ricchi di ferro e carbone e battuti dai venti gelidi di Gliecia; a est una dorsale boscosa protegge le coste verso Ysmal. Strade lastricate imperiali uniscono le città, ma la natura selvaggia non è mai stata domata: a sud i boschi si fanno cupi e nebbiosi verso il ponte per Bruso."]},
+ 2:{key:"gliecia",cap:"Morhold",name:"Gliecia",color:"#dfe7ee",zoom:50,at:[350,150],label:[340,30],
+   motto:"«Sotto la neve dorme la pietra. Dentro la pietra vive la gloria.»",
+   facts:[["Capitale","Morhold, dentro il Monte Khardun"],["Città","Storlen, Kar-Durim, Vhalgor"],["Sovrano","Re Durgrim Barbadiferro"],["Simbolo","Martello d'argento sopra una montagna bianca con corona di ferro"],["Popoli","Nani delle montagne; anche comunità di Goliath"],["Fede","Soprattutto Terrak e Ignivar"],["Moneta","Scheggia, Frammento, Lastra, Cuore di Montagna (tesori reali)"],["Valori","Pietra (resistenza), Ferro (lavoro), Memoria (antenati)"]],
+   desc:["Il regno più antico e resistente. La catena della Corona di Ghiaccio, che per i nani sono le ossa degli antichi giganti, tocca le nuvole cariche di neve; le tempeste isolano intere valli per mesi.",
+     "In superficie non c'è quasi nulla: le Città-Incastro sono scavate nei fianchi della pietra, unite da gallerie e ponti sospesi sulle gole. Fuori regna il gelo, ma le viscere restano calde grazie ai canali magmatici sotterranei."]},
+ 3:{key:"asnaria",cap:"Nular e Rumbras",name:"Asnaria",color:"#e09a4e",zoom:62,at:[1320,210],label:[1380,95],
+   motto:"Il Regno delle Due Corone, dove una goccia d'acqua vale più dell'oro.",
+   facts:[["Nular","Regina Lyssara Val'Zareth, Tiefling. Simbolo: una città attraversata da un fiume"],["Rumbras","Re Aurelion Solis, Aasimar. Simbolo: una città con un sole sullo sfondo"],["Popoli","Tiefling a nord, Aasimar a sud-est"],["Fede","Aasimar: Asterion. Tiefling: anche Noxis, il dio del prezzo di ogni potere"],["Economia","L'acqua e le spezie di Nular in cambio dei metalli di Rumbras"]],
+   desc:["Deserto sterminato di dune e tempeste di sabbia, spaccato in due da una catena montuosa quasi invalicabile. A nord Nular vive lungo il grande fiume che taglia la sabbia da ovest a est: palmeti, campi e ricche città fluviali.",
+     "A sud-est Rumbras non ha fiumi né oasi: altipiani aridi, canyon e città-fortezza di pietra chiara costruite attorno a pozzi custoditi. Sotto il suolo nasconde ferro, rame, quarzo e cristalli arcani. Il confine è sorvegliato da secoli: guerra aperta rara, intrighi continui."]},
+ 4:{key:"ysmal",cap:"Yllaran",name:"Ysmal",color:"#9cc24c",zoom:62,at:[1140,690],label:[1150,640],
+   motto:"«Dove l'acqua custodisce ogni ricordo e la foresta ascolta ogni parola.»",
+   facts:[["Capitale","Yllaran"],["Sovrana","Regina Elyndra Lethariel"],["Simbolo","Una ninfea d'argento"],["Popoli","Elfi e Drow, nella stessa comunità"],["Fede","Sylena, Madre di ogni vita, e Nereon, padre di ogni cosa"],["Clima","Pioggia quasi tutto l'anno, nebbia a ogni alba, lucciole azzurre sui canali"],["Moneta","Linthar: Lin, Syl, Leth, Elar (10 a 1)"]],
+   desc:["Paludi smeraldo e foreste primordiali in perenne penombra verde. Il cuore è la Selva Madre, con alberi così alti da oscurare il cielo.",
+     "Gli elfi non costruiscono in pietra: dimore, passerelle e santuari sono plasmati nei tronchi dei Titani di Legno e uniti da ponti sospesi sopra fiumi, canali e laghi."]},
+ 5:{key:"vublus",cap:"Nessuna capitale",name:"Vublus",color:"#6d6a2a",zoom:66,at:[1460,820],label:[1470,920],
+   motto:"La Terra della Luna Selvaggia: nessun re, nessuna dinastia.",
+   facts:[["Guida","Il Custode della Luna, oggi il felino Kael'Mor"],["Governo","Rito della Luna ogni dodici anni; Consiglio delle Tribù"],["Simbolo","Nessuno"],["Popoli","Uomini Bestia: felini, lupi, rettili, orsi, rapaci"],["Fede","Quasi solo Lunara, Madre della Foresta"],["Sacrilegi","Tagliare un albero sacro, avvelenare un fiume"]],
+   desc:["Giungla pluviale antichissima: chiome intrecciate che fanno un crepuscolo perenne, fiumi tortuosi, rovine inghiottite dalle radici.",
+     "Le tribù vivono in villaggi integrati nella foresta. Il Custode, scelto quando la Luna Bianca tocca il punto più alto del cielo, non ha palazzo: viaggia di continuo per amministrare la giustizia. Nessun capo può dichiarare guerra o stringere alleanze senza il suo consenso."]},
+ 6:{key:"bruso",cap:"Kras",name:"Bruso",color:"#7a5a44",zoom:45,at:[800,1070],label:[700,1125],
+   motto:"«Dove un re governa ciò che il mondo ha dimenticato.»",
+   facts:[["Capitale","Kras"],["Sovrano","Re Edric III Draven, l'Ultimo Re di Bruso"],["Governo","Monarchia assoluta decaduta"],["Simbolo","Una corona spezzata sopra una rosa nera"],["Fede","Dopo la Notte delle Mille Campane molti credono che gli dèi l'abbiano abbandonata"]],
+   desc:["Un tempo cuore dell'Impero Brusiano, la più grande civiltà umana del continente. Poi, nella Notte delle Mille Campane, tutte le campane suonarono da sole e al mattino ogni abitante era svanito: niente corpi, battaglie o segni di fuga.",
+     "Oggi le strade sono lastricate, i castelli in piedi, le lampade accese, ma non vi abita nessuno. Una nebbia bassa striscia sul terreno; i campi delle Terre Grigie vengono arati e mietuti da soli; nelle cucine ogni sera compaiono banchetti per ospiti che non arriveranno."]},
+ 7:{key:"acrar",cap:"Monte Ember",name:"Acrar",color:"#3a3a40",zoom:55,at:[280,980],label:[265,815],
+   motto:"«Dove la terra brucia e il fuoco ricorda.»",
+   facts:[["Capitale","Nessuna"],["Luogo principale","Monte Ember"],["Simbolo","Un martello nero avvolto da una fiamma rossa"],["Fede","Nessun culto organizzato: il vulcano è un tempio vivente di Ignivar"],["Leggenda","Varkos, il fabbro che veglia nel Cuore della Fiamma"]],
+   desc:["Terra vulcanica e primordiale a sud-ovest: l'isola principale è il Monte Ember stesso, circondato da isolotti neri e scogli in un mare sempre agitato. Nessuna strada, città o villaggio.",
+     "Un cielo di cenere e fumi solfurei dà al paesaggio una penombra rossastra perenne; il calore è tale che neve e pioggia svaniscono prima di toccare il suolo."]},
+ 8:{key:"isole",name:"Isole minori",color:"#a8a04e",zoom:60,at:[420,760],label:null,
+   motto:"Arcipelaghi senza nome tra Pleana, Acrar e Bruso.",
+   facts:[],desc:["Il manuale non descrive queste isole: sono uno spazio libero per le avventure del master, tra le acque scure del sud e le rotte verso Acrar."]}
+};
+
+// tipo: capital | city | minor | land ; hyp = posizione ipotetica
+const PLACES = [
+ // Pleana
+ {n:"Thirim",r:1,t:"capital",p:[912,345],d:"Capitale. Città fortificata al centro delle rotte commerciali, famosa per i tetti a spiovente azzurri e dorati. Ospita il Palazzo delle Spighe, sede della corte, e l'Accademia Arcana Reale."},
+ {n:"Alowfel",r:1,t:"capital",p:[697,392],d:"Capitale religiosa, al margine della foresta centrale. Qui sorgono i templi del Pantheon della Corona dedicati ai sette dèi: meta di pellegrinaggio per chi cerca benedizioni o il senso della magia."},
+ {n:"Ithold",r:1,t:"city",p:[482,432],d:"Fortezza militare d'acciaio e pietra a ridosso delle montagne meridionali. Quartier generale delle legioni di Re Aldren, contro briganti, invasori e creature aberranti."},
+ {n:"Linde",r:1,t:"city",p:[292,392],d:"Porto occidentale: cantieri navali, gilde dei pescatori e importazione di merci rare."},
+ {n:"Tavas",r:1,t:"city",p:[788,765],d:"Porto meridionale e porta verso Bruso e Acrar. Città cosmopolita ma tesa e cupa, per la vicinanza alle Terre Grigie e alle acque scure del sud."},
+ {n:"Stol",r:1,t:"city",p:[1133,305],d:"Città commerciale orientale, snodo dei mercanti diretti a Ysmal e Asnaria. Famosa per i mercati coperti e le aste di beni esotici."},
+ {n:"Minorn",r:1,t:"city",p:[770,112],d:"Le Miniere del Nord: città di confine scavata ai piedi dei Denti di Minorn, centro di estrazione e commercio di ferro e carbone."},
+ {n:"Ostoras",r:1,t:"minor",p:[625,248],d:"Insediamento segnato sulla mappa ma non descritto nel manuale, alla foce del fiume che scende dalla Conca di Cristallo."},
+ {n:"Tras",r:1,t:"minor",p:[590,385],d:"Insediamento del Bassopiano Centrale segnato sulla mappa, non descritto nel manuale."},
+ {n:"Eapel",r:1,t:"minor",p:[805,405],d:"Insediamento tra Alowfel e Thirim segnato sulla mappa, non descritto nel manuale."},
+ {n:"Galond",r:1,t:"minor",p:[752,530],d:"Villaggio tra le colline a sud di Alowfel, segnato sulla mappa ma non descritto nel manuale."},
+ {n:"Conca di Cristallo",r:1,t:"land",p:[720,282],d:"Al centro esatto di Pleana: una formazione montuosa circolare che racchiude un picco innevato avvolto da un'aura incantata. Di notte la terra emette una debole luce e ogni strumento o magia di orientamento va in cortocircuito."},
+ {n:"Radura dei Sussurri",r:1,t:"land",p:[650,440],d:"Nella foresta di Alowfel gli alberi crescono in cerchi concentrici attorno a una macchia di sabbia argentea. La magia di chi entra risuona in modo anomalo e si odono le eco di conversazioni di secoli fa."},
+ {n:"Pozzi della Notte",r:1,t:"land",p:[530,500],d:"Spaccature e inghiottitoi senza fondo nelle valli dietro Ithold. Ogni luce calata vi scompare; nelle notti di luna nuova ne risale aria caldissima che sa di cenere e ozono vulcanico."},
+ {n:"Baia delle Ombre Capovolte",r:1,t:"land",p:[715,815],d:"Vicino a Tavas il mare diventa viola scuro e denso. L'acqua non riflette chi vi si affaccia, ma la sagoma di torri e rovine sommerse di un'epoca sconosciuta."},
+ {n:"Denti di Minorn",r:1,t:"land",p:[800,62],d:"Catena di colline e montagne scoscese a nord, ricchissima di ferro e carbone. I valichi sono esposti alle correnti gelide che arrivano da Gliecia."},
+ // Gliecia
+ {n:"Morhold",r:2,t:"capital",p:[455,100],d:"La Città sotto la Montagna, capitale di Gliecia, scavata dentro il Monte Khardun, la montagna sacra dei nani. Non è visibile dalla superficie."},
+ {n:"Storlen",r:2,t:"city",p:[205,178],d:"Città nanica dell'isola occidentale di Gliecia, scavata nella roccia come tutte le Città-Incastro."},
+ {n:"Kar-Durim",r:2,t:"city",p:[275,225],hyp:1,d:"Città principale di Gliecia citata nel manuale ma non segnata sulla mappa."},
+ {n:"Vhalgor",r:2,t:"city",p:[540,150],hyp:1,d:"Città principale di Gliecia citata nel manuale ma non segnata sulla mappa."},
+ {n:"Dente Bianco",r:2,t:"land",p:[515,58],d:"Cima quasi impossibile da scalare, dove secondo le leggende riposa un antico drago bianco."},
+ {n:"Picco delle Mille Lame",r:2,t:"land",p:[500,140],hyp:1,d:"Montagna ricca di minerali rarissimi, famosa per le sue miniere."},
+ {n:"Forgia dei Sette Echi",r:2,t:"land",p:[420,128],hyp:1,d:"Forgia ciclopica sospesa su una cascata di lava sotterranea. Ogni colpo sull'incudine centrale risuona sette volte, e i maghi-fabbri vi incanalano il proprio Cristallo di Eldor per temprare artefatti."},
+ {n:"Porte di Giada Nera",r:2,t:"land",p:[385,95],hyp:1,d:"Due battenti alti oltre cinquanta metri, di un minerale che assorbe la luce. Chiuse da secoli: nessuna forza o magia ne ha mai scalfito il sigillo."},
+ {n:"Giardino di Vetro Freddo",r:2,t:"land",p:[235,240],hyp:1,d:"Caverna di stalattiti di quarzo e vetro così gelida che il vapore si cristallizza all'istante. I minerali brillano di riflessi ciano al passaggio dell'energia arcana."},
+ {n:"Vena Silenziosa",r:2,t:"land",p:[150,205],hyp:1,d:"Spaccatura nelle gallerie più basse: la roccia attorno annulla ogni magia, fino a spegnere temporaneamente il Cristallo di Eldor di chi si avvicina."},
+ {n:"Volti degli Antichi",r:2,t:"land",p:[560,95],hyp:1,d:"Centinaia di volti giganteschi scolpiti nei canyon, di origine ignota. Nelle notti di luna piena dai loro occhi cola un liquido luminoso simile a mercurio, che evapora senza traccia."},
+ {n:"Culla di Vetro",r:2,t:"land",p:[255,125],hyp:1,d:"Caverna profondissima in cui la materia organica non marcisce: in poche settimane si mineralizza e diventa pietra preziosa o cristallo."},
+ // Asnaria
+ {n:"Nular",r:3,t:"capital",p:[1192,88],d:"Il Regno del Fiume, dominio dei Tiefling. Città opulente lungo il grande fiume, con canali d'irrigazione, palazzi di porpora e oro e carovane per tutto il continente. Chi controlla il fiume controlla la vita del regno."},
+ {n:"Rumbras",r:3,t:"capital",p:[1445,258],d:"Il Regno del Sole, patria degli Aasimar. Città-fortezza di pietra chiara attorno a pozzi profondi, le più grandi forge del deserto e un esercito tra i più addestrati del continente."},
+ {n:"Sabbie Cantanti",r:3,t:"land",p:[1390,175],hyp:1,d:"Dune nel cuore del deserto che, nelle notti limpide, suonano come uno strumento. I nomadi sentono il lamento degli antichi re; gli incantatori una risonanza arcana sepolta che fa vibrare il Cristallo di Eldor."},
+ {n:"Gola della Sorgente Cieca",r:3,t:"land",p:[1318,170],hyp:1,d:"Gola sulla catena di confine tra Nular e Rumbras. Un ruscello nato dal nulla scorre al contrario, risale la parete verticale e svanisce in vapore luminoso."},
+ {n:"Burrone del Sole Incastrato",r:3,t:"land",p:[1470,335],hyp:1,d:"Canyon rovente a Rumbras dove la luce non tramonta mai: anche a mezzanotte il fondo resta inondato da un bagliore dorato."},
+ // Ysmal
+ {n:"Yllaran",r:4,t:"capital",p:[1140,520],d:"Capitale, costruita sopra decine di alberi giganteschi uniti da ponti sospesi. Vi sorge il Palazzo delle Ninfee, dimora della regina."},
+ {n:"Ysbas",r:4,t:"city",p:[968,700],d:"La città dei sapienti. Custodisce la Biblioteca delle Acque, con libri scritti su foglie trattate con una linfa che non marcisce mai."},
+ {n:"Yinkas",r:4,t:"city",p:[1072,855],d:"Il principale porto commerciale, con banchine fatte di enormi tronchi galleggianti. Qui arrivano le merci da Pleana e Bruso."},
+ {n:"Ylabell",r:4,t:"city",p:[1262,722],d:"La città dei cacciatori, famosa per gli allevatori di rettili giganti usati come cavalcature."},
+ {n:"Valle Silente",r:4,t:"land",p:[1170,465],hyp:1,d:"A nord, tra pareti di muschio: un santuario dove il tempo scorre a un ritmo diverso e l'acqua sgorga purissima da sorgenti incantate."},
+ {n:"Albero che Sanguina",r:4,t:"land",p:[1180,780],hyp:1,d:"Albero millenario il cui tronco trasuda linfa cremisi simile a sangue caldo; radici e roccia vibrano come per un secondo cuore. La regina ne proibisce l'accesso, e nessuno sa perché."},
+ {n:"Laghi delle Campane Sommerse",r:4,t:"land",p:[1110,905],hyp:1,d:"Specchi d'acqua scura al confine meridionale. Con la luna piena dal fondo suonano campane: forse di una città elfica sprofondata in un cataclisma."},
+ {n:"Bosco Mutevole",r:4,t:"land",p:[1320,560],hyp:1,d:"Nel profondo della foresta i sentieri cambiano di ora in ora e la vegetazione si muove per nascondere i riferimenti. Chi entra senza il consenso degli elfi viene respinto o inghiottito."},
+ {n:"Selva Madre",r:4,t:"land",p:[1060,600],hyp:1,d:"Il cuore di Ysmal: alberi altissimi con chiome che oscurano il cielo, tra cui i Titani di Legno che incanalano l'essenza della terra."},
+ // Vublus
+ {n:"Vulos",r:5,t:"minor",p:[1400,1040],d:"Insediamento segnato sulla mappa ma non descritto nel manuale."},
+ {n:"Cerchio delle Radici",r:5,t:"land",p:[1475,640],hyp:1,d:"Grande radura chiusa da tronchi titanici: ogni stagione i capi delle tribù vi si riuniscono davanti al Custode per comporre dispute, discutere leggi ed evitare guerre."},
+ {n:"Villaggi palafitticoli",r:5,t:"land",p:[1460,540],hyp:1,d:"A nord, dove i fiumi si ramificano in paludi nebbiose, vive la stirpe dei rettili."},
+ {n:"Nidi dei rapaci",r:5,t:"land",p:[1525,840],hyp:1,d:"Piattaforme di avvistamento sulle alture e sulle cime degli alberi più alti."},
+ {n:"Fossa della Luce Riflessa",r:5,t:"land",p:[1490,750],hyp:1,d:"Cavità con un bacino d'acqua immobile in cui la luce lunare si condensa in un liquido incandescente. Cura le ferite spirituali e rivela scorci del futuro."},
+ {n:"Santuario della Luna Caduta",r:5,t:"land",p:[1340,1075],hyp:1,d:"Santuario di radici intrecciate nel settore più inaccessibile. Sotto l'altare sarebbe nascosta una campana di bronzo identica a quelle di Bruso."},
+ // Bruso
+ {n:"Kras",r:6,t:"capital",p:[808,1048],d:"Gigantesca cittadella dalle mura di pietra nera, dominata dal Castello Nero di Re Edric III Draven. Le strade, i ponti e le piazze sono completamente vuoti."},
+ {n:"Velkar",r:6,t:"city",p:[730,1105],hyp:1,d:"La città dei mercanti: botteghe aperte e banconi coperti di vecchie monete d'oro."},
+ {n:"Morvain",r:6,t:"city",p:[865,1115],hyp:1,d:"La città degli studiosi, in una conca rocciosa, dominata dalla Grande Biblioteca. Si dice che alcune pagine cambino da sole durante la notte."},
+ {n:"Terre Grigie",r:6,t:"land",p:[765,1030],d:"Campagne coperte di erba alta e argentea. Senza un solo abitante, i campi vengono arati, coltivati e mietuti da soli."},
+ {n:"Confine di Nebbia",r:6,t:"land",p:[915,1150],hyp:1,d:"Ai margini delle Terre Grigie i punti cardinali perdono senso: chi prova a proseguire torna sempre davanti a Kras o al ponte per Pleana."},
+ {n:"Ponte di Pietra",r:6,t:"land",p:[775,935],d:"L'unico, imponente ponte che scavalca il braccio di mare tra Pleana e Bruso."},
+ // Acrar
+ {n:"Monte Ember",r:7,t:"capital",p:[268,945],d:"Il vulcano nato quando Ignivar colpì il mondo con il suo martello: erutta dal giorno della Creazione. Nasconde fiumi di lava, cristalli elementali, metalli infusibili e rune antiche. Alcuni dicono sia una creatura addormentata. Nelle notti viola rimbomba l'Eco della Forgia: forse Varkos al lavoro, forse il cuore della montagna."},
+ {n:"Vene d'Ossidiana Cremisi",r:7,t:"land",p:[380,1015],hyp:1,d:"Venature di ossidiana rosso vivo che pulsa: condensatori naturali dell'anima di Eldor, restano calde anche se strappate dalla terra."},
+ {n:"Rovine del Primo Impatto",r:7,t:"land",p:[305,1060],hyp:1,d:"Monoliti di pietra nerissima coperti di rune, quasi sommersi dalla lava: il punto esatto in cui il martello di Ignivar colpì il mondo."},
+ {n:"Fiume di Vetro Sciolto",r:7,t:"land",p:[175,975],d:"Sul versante occidentale un fiume di silicio liquido brilla come oro fuso e si getta nell'oceano, alzando colonne di vapore visibili dalle coste di Pleana."}
+];
+
+const GODS=[["Asterion","Luce e Sole"],["Lunara","Luna e Sogni"],["Terrak","Pietra"],["Sylena","Vita"],["Ignivar","Fiamma"],["Nereon","Mari"],["Noxis","Chiude i cicli"]];
+
+/* ============ GEOGRAFIA ============ */
+const SHAPES=[
+ {r:1,p:[[705,70],[740,35],[800,28],[835,55],[845,95],[870,150],[885,210],[930,250],[1010,255],[1080,255],[1160,262],[1215,290],[1215,320],[1170,335],[1100,330],[1060,370],[1000,410],[960,450],[940,500],[910,550],[870,590],[840,640],[820,690],[815,740],[830,800],[820,860],[800,885],[755,885],[740,840],[735,790],[735,740],[700,680],[665,640],[655,590],[620,540],[570,500],[520,470],[460,450],[400,445],[330,450],[260,452],[220,440],[230,410],[255,370],[300,335],[380,310],[470,290],[560,265],[610,240],[650,200],[690,150],[700,110]]},
+ {r:8,p:[[130,520],[170,505],[220,500],[270,508],[292,524],[250,537],[200,530],[150,537]]},
+ {r:2,p:[[115,170],[150,110],[210,95],[270,85],[310,115],[315,170],[305,230],[260,265],[195,272],[140,250],[110,215]]},
+ {r:2,p:[[360,95],[390,55],[450,40],[520,35],[570,60],[585,110],[570,160],[520,180],[450,180],[390,165],[355,135]]},
+ {r:3,p:[[1070,60],[1110,30],[1200,25],[1300,40],[1400,55],[1470,75],[1505,110],[1500,170],[1525,230],[1540,290],[1525,330],[1500,370],[1460,400],[1420,395],[1390,350],[1360,300],[1320,250],[1260,195],[1200,160],[1130,135],[1080,110]]},
+ {r:4,p:[[925,570],[950,530],[1000,500],[1060,455],[1130,440],[1200,450],[1230,490],[1220,560],[1180,600],[1110,620],[1050,680],[990,730],[940,740],[920,690],[935,640]]},
+ {r:4,p:[[985,820],[1010,780],[1080,750],[1160,700],[1230,650],[1270,580],[1300,500],[1330,460],[1370,480],[1365,560],[1350,640],[1350,720],[1320,790],[1280,850],[1220,890],[1130,935],[1050,950],[995,920],[985,870]]},
+ {r:5,p:[[1430,510],[1470,490],[1505,505],[1530,580],[1545,680],[1560,800],[1555,880],[1525,910],[1480,910],[1450,850],[1440,760],[1430,660],[1420,580]]},
+ {r:5,p:[[1290,1010],[1340,970],[1420,950],[1480,955],[1520,1000],[1520,1070],[1490,1120],[1410,1150],[1340,1140],[1295,1090]]},
+ {r:6,p:[[690,1060],[720,1000],[780,985],[860,985],[910,1010],[925,1060],[905,1110],[850,1150],[780,1170],[710,1160],[680,1110]]},
+ {r:6,p:[[935,1070],[975,1060],[982,1090],[945,1130],[905,1162],[905,1140]]},
+ {r:7,p:[[170,870],[235,860],[270,838],[315,845],[345,855],[390,880],[400,920],[420,950],[432,1000],[405,1022],[402,1070],[362,1080],[340,1120],[280,1112],[240,1130],[200,1100],[180,1062],[150,1060],[165,1010],[160,960],[185,920]]}
+];
+const ELL=[ // [x,y,rx,ry,region]
+ [230,690,26,32,8],[370,690,26,20,8],[505,690,20,26,8],[320,735,24,14,8],[465,800,26,26,8],[398,545,10,8,8],[455,600,11,9,8],[545,940,20,16,8],[598,905,20,22,8],[515,1000,14,12,8],[1360,742,26,15,8],[1330,882,16,12,8],[1225,935,12,26,8],[985,882,10,8,8],[905,928,9,8,8],[1395,465,10,10,8],
+ [100,672,28,22,7],[125,775,26,22,7],[66,876,13,10,7],[72,940,15,12,7],[62,1010,14,12,7],[78,1085,30,25,7],[165,1138,20,15,7],[250,1152,25,14,7],[425,1130,30,25,7],[545,1090,24,30,7],[470,1152,15,10,7],[360,1168,20,10,7],[175,835,14,8,7],[220,800,10,7,7]
+];
+/* ============ RUMORE ============ */
+function hash(x,y){let h=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function noise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+ const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),d=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y){let s=0,a=.5,f=1;for(let i=0;i<5;i++){s+=a*noise(x*f,y*f);f*=2.03;a*=.5}return s/.97}
+function ridged(x,y){let s=0,a=.5,f=1;for(let i=0;i<4;i++){s+=a*(1-Math.abs(2*noise(x*f+31,y*f+17)-1));f*=2.1;a*=.5}return s/.94}
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const tick=()=>new Promise(r=>setTimeout(r,0));
+const MOBILE=innerWidth<760;
+
+function smoothPath(ctx,pts,s,keep){const n=pts.length,mid=(a,b)=>[(a[0]+b[0])/2*s,(a[1]+b[1])/2*s];
+ if(!keep)ctx.beginPath();const m=mid(pts[n-1],pts[0]);ctx.moveTo(m[0],m[1]);
+ for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n],mm=mid(p,q);ctx.quadraticCurveTo(p[0]*s,p[1]*s,mm[0],mm[1])}ctx.closePath()}
+function linePath(ctx,pts,s){ctx.beginPath();ctx.moveTo(pts[0][0]*s,pts[0][1]*s);
+ for(let i=1;i<pts.length-1;i++){const m=[(pts[i][0]+pts[i+1][0])/2*s,(pts[i][1]+pts[i+1][1])/2*s];ctx.quadraticCurveTo(pts[i][0]*s,pts[i][1]*s,m[0],m[1])}
+ const l=pts[pts.length-1];ctx.lineTo(l[0]*s,l[1]*s)}
+
+/* ============ GRIGLIE ============ */
+const GW=800,GH=600,GS=2,NN=GW*GH;
+const rgrid=new Uint8Array(NN),H=new Float32Array(NN),S=new Float32Array(NN),LAKE=new Float32Array(NN).fill(-99),LAKET=new Uint8Array(NN);
+let MW,MASK,RIV,RIVW,FOR,SLO,CUR,MOI;
+function boxBlur(src,r){const t=new Float32Array(src.length),o=new Float32Array(src.length),n=2*r+1;
+ for(let y=0;y<GH;y++){let s=0;for(let x=-r;x<=r;x++)s+=src[y*GW+Math.min(GW-1,Math.max(0,x))];
+  for(let x=0;x<GW;x++){t[y*GW+x]=s/n;s+=src[y*GW+Math.min(GW-1,x+r+1)]-src[y*GW+Math.max(0,x-r)]}}
+ for(let x=0;x<GW;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(GH-1,Math.max(0,y))*GW+x];
+  for(let y=0;y<GH;y++){o[y*GW+x]=s/n;s+=t[Math.min(GH-1,y+r+1)*GW+x]-t[Math.max(0,y-r)*GW+x]}}
+ return o}
+const blur=(a,r,p)=>{for(let k=0;k<p;k++)a=boxBlur(a,r);return a};
+function gridCanvas(){const c=document.createElement("canvas");c.width=GW;c.height=GH;return c}
+function readAlpha(c){const d=c.getContext("2d").getImageData(0,0,GW,GH).data,a=new Float32Array(NN);for(let i=0;i<NN;i++)a[i]=d[i*4+3]/255;return a}
+const gi=(X,Y)=>clamp(Math.round(Y/GS),0,GH-1)*GW+clamp(Math.round(X/GS),0,GW-1);
+function hAt(X,Y){const gx=clamp(X/GS,0,GW-1.001),gy=clamp(Y/GS,0,GH-1.001),x0=gx|0,y0=gy|0,fx=gx-x0,fy=gy-y0,i=y0*GW+x0;
+ return H[i]*(1-fx)*(1-fy)+H[i+1]*fx*(1-fy)+H[i+GW]*(1-fx)*fy+H[i+GW+1]*fx*fy}
+function regionAt(X,Y){if(X<0||Y<0||X>=1600||Y>=1200)return 0;return rgrid[gi(X,Y)]}
+const hgrid=H;
+
+/* ============ FIUMI, LAGHI, RILIEVI ============ */
+const RIVERS=[
+ [7,[[700,290],[650,265],[625,252],[608,238]]],
+ [7,[[700,300],[640,330],[575,355],[470,380],[400,420],[330,428],[268,412]]],
+ [7,[[725,300],[720,350],[705,400],[690,455]]],
+ [6,[[720,350],[760,390],[790,450],[830,520],[870,580],[912,556]]],
+ [8,[[690,455],[700,520],[700,600],[720,620],[745,700],[770,770],[785,830],[793,890]]],
+ [7,[[740,290],[800,300],[860,310],[960,305],[1050,300],[1110,295],[1190,300]]],
+ [6,[[870,140],[860,220],[850,300],[855,370]]],
+ [5,[[960,305],[985,380],[980,448]]],
+ [5,[[565,465],[600,520],[640,560],[662,605]]],
+ [4,[[800,62],[822,120],[860,150]]],
+ [10,[[1212,18],[1200,70],[1170,110],[1110,140],[1058,152]]],
+ [6,[[1200,70],[1240,140],[1290,200],[1312,238]]],
+ [5,[[1450,515],[1480,600],[1470,700],[1500,800],[1522,910]]],
+ [5,[[1298,1050],[1380,1040],[1440,1080],[1500,1112]]]
+];
+const LAKES=[ // x,y,rx,ry,tipo (0 acqua, 1 ghiaccio, 2 scuro, 3 luminoso)
+ [575,358,16,10,0],[690,458,13,9,0],[855,372,13,10,0],[962,302,14,9,0],[700,632,11,8,0],[640,330,9,7,0],
+ [1250,85,9,7,0],[1430,180,7,6,0],[1460,300,6,5,0],[1380,250,5,4,0],
+ [200,215,14,9,1],[470,150,8,6,1],[260,140,6,5,1],
+ [1490,750,8,7,3],[1460,600,10,8,0],[800,1100,9,6,2]
+];
+const YLAKES=[[1075,600],[1140,560],[1020,690],[1170,505],[1060,520],[1110,800],[1100,890],[1250,760],[1290,650],[1190,700],[1320,560],[1040,830],[1160,850]];
+const FEAT=[
+ ["p",720,283,22,5.6],["p",690,300,26,1.4],["p",755,300,26,1.4],
+ ["r",[565,452],[735,565],18,3.6],["r",[600,470],[700,540],12,1.8],
+ ["p",770,55,30,3.4],["p",725,75,24,2.5],["p",815,60,22,2.8],["p",745,95,16,1.6],
+ ["r",[345,385],[470,352],14,1.5],["r",[700,455],[790,480],12,1.2],["r",[900,262],[960,255],10,1.1],["r",[1000,420],[930,520],14,1],
+ ["p",200,165,28,4],["p",262,160,22,3.4],["p",242,215,24,3.1],["p",150,195,22,2.8],["p",280,120,20,2.5],
+ ["p",450,88,34,4.6],["p",515,58,24,4.1],["p",500,138,24,3.9],["p",410,130,24,3.4],["p",555,110,22,3.1],["p",395,80,20,2.8],
+ ["r",[1285,218],[1368,102],15,3.1],["r",[1300,205],[1250,250],10,1.3],
+ ["v",268,955,125,10.5]
+];
+const ROLL={1:1.0,2:1.4,3:.45,4:.16,5:1.1,6:.7,7:.9,8:.9};
+
+function stamp(X,Y,r,h,k){
+ const x0=Math.max(0,Math.floor((X-3*r)/GS)),x1=Math.min(GW-1,Math.ceil((X+3*r)/GS)),y0=Math.max(0,Math.floor((Y-3*r)/GS)),y1=Math.min(GH-1,Math.ceil((Y+3*r)/GS)),r2=r*r;
+ for(let gy=y0;gy<=y1;gy++)for(let gx=x0;gx<=x1;gx++){const dx=gx*GS-X,dy=gy*GS-Y,d2=dx*dx+dy*dy,i=gy*GW+gx;
+  if(k===0)S[i]+=h*Math.exp(-d2/r2);
+  else if(k===1){const d=Math.sqrt(d2)/r;S[i]+=h*(1-sm(.7,1.15,d))}
+  else{const d=Math.sqrt(d2);if(d>r)continue;let v=h*Math.pow(1-d/r,1.6);if(d<14)v-=(14-d)*.2;S[i]+=v}}
+}
+function scatter(reg,n,rmin,rmax,hmin,hmax,k,box){let tries=0;
+ while(n>0&&tries++<n*60){const X=box?box[0]+rnd()*box[2]:rnd()*1600,Y=box?box[1]+rnd()*box[3]:rnd()*1200,i=gi(X,Y);
+  if(rgrid[i]!==reg||MASK[i]<.75)continue;stamp(X,Y,rmin+rnd()*(rmax-rmin),hmin+rnd()*(hmax-hmin),k);n--}}
+
+/* ============ GENERAZIONE ============ */
+async function generate(msg){
+ // regioni e maschera della terra
+ let c=gridCanvas(),x=c.getContext("2d");const s=1/GS;
+ for(const pass of [0,1]){
+  for(const sh of SHAPES){x.fillStyle=x.strokeStyle=`rgb(${sh.r*30},0,0)`;x.lineWidth=12;smoothPath(x,sh.p,s);pass?x.fill():x.stroke()}
+  for(const e of ELL){x.fillStyle=x.strokeStyle=`rgb(${e[4]*30},0,0)`;x.lineWidth=10;x.beginPath();x.ellipse(e[0]*s,e[1]*s,e[2]*s,e[3]*s,0,0,7);pass?x.fill():x.stroke()}
+ }
+ let d=x.getImageData(0,0,GW,GH).data;
+ for(let i=0;i<NN;i++){const id=Math.round(d[i*4]/30);rgrid[i]=d[i*4+3]>60&&id>=1&&id<=8?id:0}
+ c=gridCanvas();x=c.getContext("2d");x.fillStyle="#fff";
+ for(const sh of SHAPES){smoothPath(x,sh.p,s);x.fill()}
+ for(const e of ELL){x.beginPath();x.ellipse(e[0]*s,e[1]*s,e[2]*s,e[3]*s,0,0,7);x.fill()}
+ MASK=blur(readAlpha(c),4,3);const MASKW=blur(MASK,14,3);MW=MASKW;
+ msg("Sollevando montagne e colline…",8);await tick();
+ // rilievi principali e colline minori
+ for(const f of FEAT){
+  if(f[0]==="p")stamp(f[1],f[2],f[3],f[4],0);
+  else if(f[0]==="v")stamp(f[1],f[2],f[3],f[4],2);
+  else{const [,a,b,w,h]=f,len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(len/(w*.5));for(let k=0;k<=n;k++){const t=k/n;stamp(a[0]+(b[0]-a[0])*t+(rnd()-.5)*w*.6,a[1]+(b[1]-a[1])*t+(rnd()-.5)*w*.6,w*(.8+rnd()*.4),h/3.5*(.7+rnd()*.6),0)}}
+ }
+ scatter(1,340,7,22,.2,.95,0);scatter(1,40,5,10,.4,1.1,0,[380,300,200,120]);scatter(1,30,6,12,.35,.9,0,[860,180,260,120]);
+ scatter(2,120,9,22,.9,2.6,0);scatter(3,45,8,20,.4,1.1,1,[1260,170,300,230]);scatter(3,25,5,12,.3,.9,1);
+ scatter(4,30,8,16,.08,.3,0);scatter(5,110,7,18,.3,1.1,0);scatter(6,70,8,22,.15,.6,0);
+ scatter(7,30,6,12,.5,1.6,2);scatter(8,50,6,14,.2,.9,0);
+ // fiumi e canali (anche quelli procedurali)
+ seed=11;
+ for(const a of YLAKES){const near=YLAKES.filter(b=>b!==a).sort((p,q)=>Math.hypot(p[0]-a[0],p[1]-a[1])-Math.hypot(q[0]-a[0],q[1]-a[1])).slice(0,3);
+  for(const b of near)RIVERS.push([4,[a,[(a[0]+b[0])/2+(rnd()-.5)*80,(a[1]+b[1])/2+(rnd()-.5)*80],b],4])}
+ for(let i=0;i<22;i++){const a=YLAKES[(rnd()*YLAKES.length)|0],g=rnd()*6.28;RIVERS.push([3,[a,[a[0]+Math.cos(g)*90,a[1]+Math.sin(g)*60],[a[0]+Math.cos(g+.6)*170,a[1]+Math.sin(g+.6)*130]],4])}
+ for(let i=0,t=0;i<34&&t<900;t++){let X=rnd()*1600,Y=rnd()*1200;const r=regionAt(X,Y);if(r!==1&&r!==5&&r!==6)continue;if(MASK[gi(X,Y)]<.9)continue;
+  const pts=[[X,Y]];let g=rnd()*6.28;for(let k=0;k<5;k++){g+=(rnd()-.5)*1.1;X+=Math.cos(g)*14;Y+=Math.sin(g)*14;pts.push([X,Y])}RIVERS.push([2.6,pts,r]);i++}
+ c=gridCanvas();x=c.getContext("2d");x.lineCap=x.lineJoin="round";x.strokeStyle="#fff";
+ for(const [w,p] of RIVERS){x.lineWidth=w*s;linePath(x,p,s);x.stroke()}
+ const raw=readAlpha(c);RIV=blur(raw,1,1);RIVW=blur(raw,6,3);for(let i=0;i<NN;i++)RIVW[i]=Math.min(1,RIVW[i]*2.2);
+ msg("Modellando il terreno…",18);await tick();
+ for(let gy=0;gy<GH;gy++){for(let gx=0;gx<GW;gx++){
+  const i=gy*GW+gx,X=gx*GS,Y=gy*GS,r=rgrid[i]||8;
+  const wx=X+60*(fbm(X*.004+3,Y*.004)-.5),wy=Y+60*(fbm(X*.004,Y*.004+7)-.5);
+  const n=fbm(wx*.011,wy*.011);
+  const land=clamp((MASK[i]+(n-.5)*.35-.38)/.32,0,1),l=land*land*(3-2*land);
+  const shelf=clamp(MASKW[i]*1.8,0,1);let h=l*1.0-(1-l)*(.22+2.9*(1-shelf)*(.6+.6*fbm(X*.004+9,Y*.004)));
+  h+=l*(fbm(wx*.02+5,wy*.02+5)-.5)*ROLL[r];
+  h+=l*(noise(X*.1,Y*.1)-.5)*.14;
+  const st=S[i];if(st>.01){h+=l*st*(.6+.55*ridged(X*.03,Y*.03));if(st>.8)h+=l*sm(.8,3,st)*(ridged(X*.08+3,Y*.08)-.5)*.6}
+  if(r===3){const ds=.5+.5*Math.sin((X*.8+Y*.5)*.12+fbm(X*.01,Y*.01)*8);const boost=1+1.5*sm(90,20,Math.hypot(X-1390,Y-175));h+=l*ds*ds*ds*.32*boost*(1-sm(1,3,st))}
+  if(r===2)h+=l*.6;if(r===4)h-=l*.35;if(h>2.5)h=2.5+(h-2.5)*.78;
+  h-=l*(RIVW[i]*.5+RIV[i]*.35);if(l>.5&&h<.05)h=.05;
+  const e=Math.min(1,Math.min(gx,gy,GW-1-gx,GH-1-gy)/9);
+  H[i]=Math.max(-3.2,-3.2+(h+3.2)*e*e*(3-2*e));
+ }if(gy%60===0){msg("Modellando il terreno…",18+gy/GH*22);await tick()}}
+ // laghi (anche stagni procedurali)
+ for(let k=0,t=0;k<34&&t<2000;t++){const X=rnd()*1600,Y=rnd()*1200,r=regionAt(X,Y),i=gi(X,Y);if(!r||MASK[i]<.9||H[i]>2.5||S[i]>1)continue;
+  const ty=r===2?1:r===6?2:0;if(r===3||r===7||r===4)continue;LAKES.push([X,Y,4+rnd()*5,3+rnd()*4,ty]);k++}
+ for(const a of YLAKES)LAKES.push([a[0],a[1],13+rnd()*11,10+rnd()*7,a[1]>880?2:0]);
+ for(const L of LAKES){const [X,Y,rx,ry]=L,lv=hAt(X,Y)-.1;L[5]=lv;
+  for(let gy=Math.max(0,Math.floor((Y-ry*1.7)/GS));gy<=Math.min(GH-1,(Y+ry*1.7)/GS);gy++)for(let gx=Math.max(0,Math.floor((X-rx*1.7)/GS));gx<=Math.min(GW-1,(X+rx*1.7)/GS);gx++){
+   const i=gy*GW+gx,dx=(gx*GS-X)/rx,dy=(gy*GS-Y)/ry,e=Math.sqrt(dx*dx+dy*dy)*(1+(noise(gx*.3,gy*.3)-.5)*.3);if(e>1.6)continue;
+   H[i]=Math.min(H[i],lv-.45+.45*e);if(e<1.25){LAKE[i]=lv;LAKET[i]=L[4]}}}
+ msg("Piantando le foreste…",44);await tick();
+ // pendenza, curvatura, umidità
+ SLO=new Float32Array(NN);MOI=new Float32Array(NN);
+ for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){const i=gy*GW+gx;
+  SLO[i]=Math.hypot(H[gy*GW+Math.min(GW-1,gx+1)]-H[gy*GW+Math.max(0,gx-1)],H[Math.min(GH-1,gy+1)*GW+gx]-H[Math.max(0,gy-1)*GW+gx]);
+  MOI[i]=fbm(gx*.012+20,gy*.012)}
+ const bh=blur(H,5,2);CUR=new Float32Array(NN);for(let i=0;i<NN;i++)CUR[i]=clamp(H[i]-bh[i],-1.2,1.2);
+ // foreste
+ c=gridCanvas();x=c.getContext("2d");
+ const blob=(X,Y,rx,ry,a)=>{x.fillStyle=`rgba(255,255,255,${a})`;x.beginPath();x.ellipse(X*s,Y*s,rx*s,ry*s,0,0,7);x.fill()};
+ blob(655,435,55,70,1);for(let t=0;t<=1;t+=.05)blob(900-150*t,380+380*t,30,34,.9);for(let t=0;t<=1;t+=.08)blob(360+120*t,385-30*t,42,20,.8);
+ for(let t=0;t<=1;t+=.08)blob(870+180*t,290-25*t,32,22,.8);blob(780,185,60,40,.7);blob(790,830,30,52,.9);blob(470,330,40,20,.5);blob(1000,350,40,30,.6);blob(640,600,30,40,.5);blob(300,420,30,20,.4);
+ blob(1100,560,150,95,.75);blob(1180,790,200,140,.75);blob(1320,560,40,60,1);
+ blob(1490,700,90,230,1);blob(1405,1050,130,100,1);blob(200,190,110,90,.4);blob(470,110,120,80,.35);blob(790,1080,120,80,.2);
+ for(const e of ELL)if(e[4]===8)blob(e[0],e[1],e[2],e[3],.5);
+  x.globalCompositeOperation="destination-out";for(const [X,Y,r] of [[650,440,24],[1475,640,22],[1140,520,16],[912,345,40],[697,392,30]]){x.beginPath();x.arc(X*s,Y*s,r*s,0,7);x.fill()}
+ const fp=blur(readAlpha(c),3,2);FOR=new Float32Array(NN);
+ for(let i=0;i<NN;i++){const gx=i%GW,gy=(i/GW)|0,r=rgrid[i],h=H[i];
+  let f=clamp(fp[i]*1.3+(fbm(gx*.06+40,gy*.06)-.5)*1.1-.12,0,1);
+  if(r===3)f=RIVW[i]>.3&&h<1.4?.55*sm(.3,.7,RIVW[i]):0;
+  if(h<.12||SLO[i]>1.7||RIV[i]>.25||LAKE[i]>-50||(r===1&&h>2.7)||(r===2&&h>1.7)||r===7)f=0;
+  FOR[i]=f}
+}
+
+/* ============ TEXTURE SATELLITARE ============ */
+const C={SHAL:[166,192,162],MIDW:[100,140,130],DEEPW:[54,86,92],FOAM:[226,216,186],PURP:[78,40,90],INK:[52,36,22],
+ PL1:[96,118,52],PL2:[128,140,66],PLD:[168,156,96],PLF:[40,62,30],ROCK:[112,104,90],ROCKG:[108,106,104],SNOW:[242,245,250],
+ TUN:[128,132,118],CON:[44,62,46],GROCK:[86,90,98],
+ SA1:[222,186,128],SA2:[194,148,94],SA3:[236,206,152],RD:[170,120,80],RD2:[126,86,58],OAS:[92,124,56],PALM:[60,96,40],
+ YS1:[86,132,50],YS2:[118,156,62],YSW:[58,92,56],YSF:[46,86,36],
+ VU1:[36,64,26],VU2:[58,88,32],VUF:[26,48,20],
+ BR1:[112,108,92],BR2:[94,90,80],BR3:[148,146,136],BRF:[72,64,56],
+ AC1:[34,32,34],AC2:[60,54,50],ASH:[104,100,98],AC3:[82,36,24],
+ IS1:[110,126,60],IS2:[136,140,72],ISF:[46,72,34],
+ BEACH:[224,210,168],BSAND:[52,50,50],RIVC:[52,102,118],
+ LK:[64,116,112],LKD:[24,62,74],ICE:[214,230,242],DARK:[22,36,40],GLOW:[130,210,225]};
+let R_,G_,B_;const set=c=>{R_=c[0];G_=c[1];B_=c[2]},to=(c,t)=>{if(t<=0)return;if(t>1)t=1;R_+=(c[0]-R_)*t;G_+=(c[1]-G_)*t;B_+=(c[2]-B_)*t};
+let TW=MOBILE?2048:4096,TH=TW*3/4,TS=1600/TW;
+
+async function paintTexture(msg){
+ const c=document.createElement("canvas");c.width=TW;c.height=TH;const x=c.getContext("2d"),img=x.createImageData(TW,TH),d=img.data;
+ let i0,w00,w10,w01,w11;const bl=a=>a[i0]*w00+a[i0+1]*w10+a[i0+GW]*w01+a[i0+GW+1]*w11;
+ for(let ty=0;ty<TH;ty++){
+  for(let tx=0;tx<TW;tx++){
+   const X=tx*TS,Y=ty*TS,gx=Math.min(GW-1.001,X/GS),gy=Math.min(GH-1.001,Y/GS),x0=gx|0,y0=gy|0,fx=gx-x0,fy=gy-y0;
+   i0=y0*GW+x0;w00=(1-fx)*(1-fy);w10=fx*(1-fy);w01=(1-fx)*fy;w11=fx*fy;
+   const ni=i0+(fx>.5?1:0)+(fy>.5?GW:0),h=bl(H),n1=noise(X*.08,Y*.08),n2=noise(X*.33+7,Y*.33)*.6+noise(X*1.3+3,Y*1.3)*.4,lk=LAKE[ni];
+   if(h<0){const dd=-h;set(C.SHAL);to(C.MIDW,sm(.05,.8,dd));to(C.DEEPW,sm(.8,2.8,dd));to(C.FOAM,sm(.1,0,dd)*.55);
+    const bd=Math.hypot(X-715,Y-815);if(bd<70)to(C.PURP,sm(70,25,bd)*.75);
+    const mw=bl(MW);for(const L of [.09,.17,.27,.39]){const tt=Math.abs(mw-L);if(tt<.0055)to(C.INK,(1-tt/.0055)*.38)}to(C.INK,sm(.09,.015,dd)*.8);
+    const k=1+(n1-.5)*.08;R_*=k;G_*=k;B_*=k}
+   else if(lk>-50&&h<lk+.02){const t=LAKET[ni],dd=lk-h;
+    if(t===1){set(C.ICE);to(C.GROCK,(n2-.6)*.5)}else if(t===2){set(C.DARK)}else if(t===3){set(C.GLOW)}else{set(C.LK);to(C.LKD,sm(0,.35,dd))}}
+   else{
+    const r=rgrid[ni]||8,sl=bl(SLO),cv=bl(CUR),m=bl(MOI),f=bl(FOR),rv=bl(RIV),rw=bl(RIVW);
+    switch(r){
+     case 1:set(C.PL1);to(C.PL2,m*1.3-.25);to(C.PLD,(n1-.58)*2.2);to(C.PLF,f*1.15);to(C.ROCK,sm(1.7,2.7,h)+sm(1.3,2.2,sl)*.6);if(Y<150)to(C.ROCKG,sm(1.1,2,h));to(C.SNOW,sm(3.4,4.3,h)*(1-sm(1.4,2.4,sl)*.5));break;
+     case 2:set(C.TUN);to(C.SNOW,sm(.5,1.4,h));to(C.CON,f*.9);to(C.GROCK,sm(.55,1.3,sl)*(.45+.55*n1)+(n2-.7)*1.2);to([200,214,230],(n1-.6)*1.4);break;
+     case 3:{const ds=.5+.5*Math.sin((X*.8+Y*.5)*.12+n1*3);set(C.SA1);to(C.SA2,ds*ds*.75);to(C.SA3,(n1-.5)*1.4);to(C.RD,sm(1.2,2,h));to(C.RD2,sm(2.2,3.1,h)+sm(1,1.7,sl)*.5);to(C.OAS,sm(.18,.5,rw));to(C.PALM,f*.9);break}
+     case 4:set(C.YS1);to(C.YS2,m*1.2-.1);to(C.YSW,(n1-.5)*1.6);to(C.YSF,f*.9);break;
+     case 5:set(C.VU1);to(C.VU2,n1*.9);to(C.VUF,f*.7);break;
+     case 6:set(C.BR1);to(C.BR2,m);to(C.BR3,(n1-.6)*2.5);to(C.BRF,f*.5);break;
+     case 7:set(C.AC1);to(C.AC2,n1);to(C.ASH,sm(4.5,7.5,h));to(C.AC3,sm(7.8,9.8,h));break;
+     default:set(C.IS1);to(C.IS2,n1);to(C.ISF,f*.9)}
+    if(r!==2&&r!==7)to(C.BEACH,sm(.22,.05,h)*.85);if(r===7)to(C.BSAND,sm(.2,0,h));
+    to(C.RIVC,sm(.28,.6,rv));
+    const k=clamp(1+cv*.5+(n2-.5)*.2,.6,1.3);R_*=k;G_*=k;B_*=k}
+   const Lm=.3*R_+.59*G_+.11*B_;R_+=(Lm*1.08+16-R_)*.2;G_+=(Lm*.98+8-G_)*.2;B_+=(Lm*.76-B_)*.2;
+   const p=(ty*TW+tx)*4;d[p]=R_;d[p+1]=G_;d[p+2]=B_;d[p+3]=255}
+  if(ty%128===0){msg("Dipingendo le terre…",48+ty/TH*30);await tick()}
+ }
+ x.putImageData(img,0,0);return c;
+}
+
+/* ============ DETTAGLI DIPINTI: campi, strade, città, lava ============ */
+const P=n=>PLACES.find(p=>p.n===n).p;
+const HAMLETS=[];
+function pickHamlets(){seed=99;
+ const want={1:46,6:14,5:14,3:10,8:6};
+ for(const [r,n] of Object.entries(want)){let k=n,t=0;while(k>0&&t++<4000){let X,Y;
+  if(+r===3){const R=RIVERS[10][1],a=R[(rnd()*(R.length-1))|0],b=R[1+((rnd()*(R.length-1))|0)];const q=rnd();X=a[0]+(b[0]-a[0])*q+(rnd()-.5)*30;Y=a[1]+(b[1]-a[1])*q+(rnd()-.5)*30}
+  else{X=rnd()*1600;Y=rnd()*1200}
+  const i=gi(X,Y);if(rgrid[i]!==+r||H[i]<.2||H[i]>2.2||SLO[i]>.9||RIV[i]>.2||LAKE[i]>-50||FOR[i]>.5)continue;
+  if(PLACES.some(p=>Math.hypot(p.p[0]-X,p.p[1]-Y)<40)||HAMLETS.some(p=>Math.hypot(p[0]-X,p[1]-Y)<38))continue;HAMLETS.push([X,Y,+r]);k--}}
+}
+const LAVA=[];
+function makeLava(){seed=5;for(let i=0;i<16;i++){const a=i/16*6.283+rnd()*.3;let X=268,Y=955;const pts=[[X,Y]];for(let k=0;k<7+rnd()*7;k++){X+=Math.cos(a+(rnd()-.5)*.8)*13;Y+=Math.sin(a+(rnd()-.5)*.8)*13;if(regionAt(X,Y)!==7||hAt(X,Y)<.35)break;pts.push([X,Y])}if(pts.length>1)LAVA.push(pts)}}
+
+function paintDetails(c){
+ const x=c.getContext("2d");x.setTransform(1/TS,0,0,1/TS,0,0);x.lineCap=x.lineJoin="round";seed=21;
+ const ok=(X,Y,r,maxF)=>{const i=gi(X,Y);return rgrid[i]===r&&H[i]>.12&&H[i]<2.6&&FOR[i]<maxF&&SLO[i]<.9&&RIV[i]<.15&&LAKE[i]<-50};
+ const rgba=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+ const fields=(X0,Y0,R,n,pal,r,rot)=>{const a0=rnd()*3;for(let k=0;k<n;k++){const rr=R*Math.sqrt(rnd()),g=rnd()*6.283,X=X0+Math.cos(g)*rr,Y=Y0+Math.sin(g)*rr;if(!ok(X,Y,r,.3))continue;
+  const w=5+rnd()*9,h=4+rnd()*6;x.save();x.translate(X,Y);x.rotate(rot==null?a0+(rnd()-.5)*.25:rot);x.fillStyle=rgba(pal[(rnd()*pal.length)|0],.6);x.fillRect(-w/2,-h/2,w,h);x.strokeStyle="rgba(46,64,30,.35)";x.lineWidth=.6;x.strokeRect(-w/2,-h/2,w,h);x.restore()}};
+ const PF=[[176,162,84],[150,154,72],[118,136,58],[196,176,104],[134,120,66],[160,140,70],[100,124,56],[184,170,120]];
+ const BF=[[150,146,126],[172,162,132],[130,126,110],[160,150,118]];
+ for(const p of PLACES){if(p.t==="land")continue;const R=p.t==="capital"?110:p.t==="city"?75:45,n=p.t==="capital"?300:p.t==="city"?180:70;
+  if(p.r===1)fields(p.p[0],p.p[1],R,n,PF,1);if(p.r===6)fields(p.p[0],p.p[1],R,n*.8,BF,6)}
+ for(const h of HAMLETS){if(h[2]===1)fields(h[0],h[1],34,40,PF,1);if(h[2]===6)fields(h[0],h[1],30,30,BF,6)}
+ // Nular: fasce coltivate lungo il fiume; Rumbras: campi circolari attorno ai pozzi
+ for(const [,pts] of [RIVERS[10],RIVERS[11]])for(let i=0;i<pts.length-1;i++)for(let k=0;k<60;k++){const q=rnd(),X=pts[i][0]+(pts[i+1][0]-pts[i][0])*q+(rnd()-.5)*44,Y=pts[i][1]+(pts[i+1][1]-pts[i][1])*q+(rnd()-.5)*44;
+  if(!ok(X,Y,3,1))continue;const g=Math.atan2(pts[i+1][1]-pts[i][1],pts[i+1][0]-pts[i][0]);x.save();x.translate(X,Y);x.rotate(g);x.fillStyle=rgba([[96,130,52],[140,150,70],[176,160,90],[80,112,46]][(rnd()*4)|0],.75);x.fillRect(-5,-2.5,10,5);x.restore()}
+ const RB=P("Rumbras");for(let k=0;k<34;k++){const X=RB[0]+(rnd()-.5)*170,Y=RB[1]+(rnd()-.5)*150;if(!ok(X,Y,3,1))continue;const r=3+rnd()*4;x.fillStyle=rgba(rnd()<.6?[98,128,62]:[150,122,84],.85);x.beginPath();x.arc(X,Y,r,0,7);x.fill();x.strokeStyle="rgba(60,50,30,.4)";x.lineWidth=.5;x.stroke()}
+ // strade
+ const road=(pts,col,w,dash)=>{x.setLineDash(dash||[]);x.strokeStyle=col;x.lineWidth=w;const q=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];q.push([(a[0]+b[0])/2+(rnd()-.5)*18,(a[1]+b[1])/2+(rnd()-.5)*18],b)}linePath(x,q,1);x.stroke();x.setLineDash([])};
+ const RC="rgba(196,176,134,.9)";
+ for(const L of [["Linde","Ithold","Tras","Alowfel","Eapel","Thirim","Stol"],["Alowfel","Galond","Tavas"],["Ostoras","Alowfel"],["Minorn","Thirim"],["Ithold","Galond"]])road(L.map(P),RC,1.8);
+ road([P("Tavas"),[775,880]],RC,1.8);road([P("Thirim"),[930,470],[945,522]],RC,1.6);road([P("Minorn"),[800,220],P("Thirim")],RC,1.4);
+ for(const h of HAMLETS){if(h[2]!==1)continue;let best=null,bd=1e9;for(const p of PLACES)if(p.r===1&&p.t!=="land"){const dd=Math.hypot(p.p[0]-h[0],p.p[1]-h[1]);if(dd<bd){bd=dd;best=p.p}}if(bd<200)road([h,best],"rgba(186,166,124,.6)",1)}
+ const BC="rgba(170,166,154,.85)";road([[775,995],P("Kras"),P("Velkar")],BC,1.8);road([P("Kras"),P("Morvain")],BC,1.8);road([P("Kras"),[905,1045]],BC,1.4);
+ road([P("Nular"),[1270,140],[1318,172],P("Rumbras")],"rgba(150,110,70,.6)",1.4,[4,4]);
+ const YC="rgba(118,88,58,.75)";for(const L of [[[1003,545],P("Yllaran")],[P("Yllaran"),[1232,495]],[[1312,492],[1320,560],P("Ylabell")],[[1040,772],P("Yinkas")],[P("Ysbas"),[978,748]]])road(L,YC,1.2);
+ road([[305,128],P("Storlen")],"rgba(120,126,140,.8)",1.2);road([[358,110],P("Morhold")],"rgba(120,126,140,.8)",1.2);
+ // suolo urbano
+ for(const p of [...PLACES.filter(p=>p.t!=="land"&&p.r!==4&&p.r!==2&&p.r!==7),...HAMLETS.map(h=>({p:h,r:h[2],t:"ham"}))]){
+  const R=p.t==="capital"?34:p.t==="city"?24:p.t==="minor"?12:7,[X,Y]=p.p;
+  const g=x.createRadialGradient(X,Y,0,X,Y,R);const base=p.r===6?[60,58,60]:p.r===3?[200,170,130]:[132,118,96];g.addColorStop(0,rgba(base,.85));g.addColorStop(1,rgba(base,0));x.fillStyle=g;x.beginPath();x.arc(X,Y,R,0,7);x.fill();
+  for(let k=0;k<R*4;k++){const rr=R*.8*Math.sqrt(rnd()),a=rnd()*6.28;x.fillStyle=rgba(p.r===6?[30,30,34]:p.r===3?[230,214,180]:[[150,64,44],[170,86,56],[110,60,48]][(rnd()*3)|0],.8);x.fillRect(X+Math.cos(a)*rr,Y+Math.sin(a)*rr,1.3,1.3)}}
+ // onde disegnate a inchiostro, come sulle carte antiche
+ x.strokeStyle="rgba(52,36,22,.42)";x.lineWidth=.9;
+ for(let k=0,t=0;k<900&&t<20000;t++){const X=rnd()*1600,Y=rnd()*1200;if(H[gi(X,Y)]>-1.3)continue;k++;
+  for(let j=0;j<2;j++){x.beginPath();x.arc(X+j*5.5,Y,3,Math.PI+.35,2*Math.PI-.35);x.stroke()}}
+ // luoghi speciali
+ x.fillStyle="rgba(206,208,218,.95)";x.beginPath();x.arc(650,440,8,0,7);x.fill();
+ for(let k=0;k<9;k++){const X=505+rnd()*55,Y=478+rnd()*45;x.fillStyle="rgba(8,8,10,.9)";x.beginPath();x.ellipse(X,Y,2+rnd()*3,1+rnd()*2,rnd()*3,0,7);x.fill()}
+ x.strokeStyle="rgba(220,240,255,.35)";x.lineWidth=5;x.beginPath();x.arc(720,283,36,0,7);x.stroke();
+ x.strokeStyle="rgba(40,26,18,.8)";x.lineWidth=2;linePath(x,[[1305,160],[1318,172],[1330,185]],1);x.stroke();
+ x.strokeStyle="rgba(90,52,26,.9)";x.lineWidth=3;linePath(x,[[1450,320],[1470,335],[1492,345]],1);x.stroke();
+ x.fillStyle="rgba(14,14,16,.9)";for(let k=0;k<8;k++)x.fillRect(298+rnd()*16,1052+rnd()*16,2.5,2.5);
+ // lava
+ for(const pts of LAVA){x.strokeStyle="rgba(80,22,14,.9)";x.lineWidth=7;linePath(x,pts,1);x.stroke();x.strokeStyle="#ff6c1e";x.lineWidth=2.4;linePath(x,pts,1);x.stroke()}
+ x.strokeStyle="#ffcf62";x.lineWidth=4;linePath(x,[[235,950],[205,962],[175,975],[148,986]],1);x.stroke();
+ x.fillStyle="#ff8a2a";x.beginPath();x.arc(268,955,9,0,7);x.fill();
+ x.strokeStyle="#b8242e";x.lineWidth=1.6;for(let k=0;k<14;k++){const X=362+rnd()*44,Y=990+rnd()*55;x.beginPath();x.moveTo(X,Y);x.lineTo(X+rnd()*16-8,Y+rnd()*16);x.stroke()}
+ x.setTransform(1,0,0,1,0,0);return c;
+}
+function paintEmissive(){
+ const W=MOBILE?1024:2048,c=document.createElement("canvas");c.width=W;c.height=W*3/4;const x=c.getContext("2d"),k=W/1600;
+ x.fillStyle="#000";x.fillRect(0,0,W,W*3/4);x.setTransform(k,0,0,k,0,0);x.lineCap=x.lineJoin="round";
+ x.shadowColor="#ff5a1a";x.shadowBlur=8;for(const pts of LAVA){x.strokeStyle="#ff6a1e";x.lineWidth=2.6;linePath(x,pts,1);x.stroke()}
+ x.strokeStyle="#ffc85a";x.lineWidth=4;linePath(x,[[235,950],[205,962],[175,975],[148,986]],1);x.stroke();
+ x.fillStyle="#ffa040";x.beginPath();x.arc(268,955,9,0,7);x.fill();
+ x.shadowColor="#ff2030";x.strokeStyle="#c0202a";x.lineWidth=1.4;for(let k2=0;k2<10;k2++){x.beginPath();x.moveTo(365+k2*4,995+k2*5);x.lineTo(372+k2*4,1006+k2*5);x.stroke()}
+ x.shadowColor="#ffd66a";x.strokeStyle="#ffcf5a";x.lineWidth=2;linePath(x,[[1450,320],[1470,335],[1492,345]],1);x.stroke();
+ x.shadowColor="#8fe6ff";x.fillStyle="#6fcde6";x.beginPath();x.ellipse(1490,750,7,6,0,0,7);x.fill();
+ x.shadowBlur=0;seed=33;for(const n of ["Kras","Velkar","Morvain"]){const [X,Y]=P(n);for(let i=0;i<40;i++){const a=rnd()*6.28,r=rnd()*20;x.fillStyle="#7a5a20";x.fillRect(X+Math.cos(a)*r,Y+Math.sin(a)*r,1.2,1.2)}}
+ x.strokeStyle="rgba(90,170,220,.35)";x.lineWidth=3;x.beginPath();x.arc(720,283,36,0,7);x.stroke();
+ return c;
+}
+function detailTex(){const N=512,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d"),im=x.createImageData(N,N);
+ const pn=(px,py,p)=>{const xi=Math.floor(px),yi=Math.floor(py),xf=px-xi,yf=py-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),m=q=>((q%p)+p)%p;
+  const a=hash(m(xi),m(yi)),b=hash(m(xi+1),m(yi)),cc=hash(m(xi),m(yi+1)),d=hash(m(xi+1),m(yi+1));return a+(b-a)*u+(cc-a)*v+(a-b-cc+d)*u*v};
+ for(let y=0;y<N;y++)for(let xx=0;xx<N;xx++){let a=0,b=0,amp=.5,f=8;for(let o=0;o<5;o++){a+=amp*pn(xx/N*f,y/N*f,f);b+=amp*pn(xx/N*f*2+.5,y/N*f*2+.3,f*2);f*=2;amp*=.5}
+  const p=(y*N+xx)*4;im.data[p]=clamp(a/.97,0,1)*255;im.data[p+1]=clamp(b/.97,0,1)*255;im.data[p+2]=128;im.data[p+3]=255}
+ x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
+function waterNormals(){const N=256,c=document.createElement("canvas");c.width=c.height=N;const x=c.getContext("2d"),im=x.createImageData(N,N),hf=new Float32Array(N*N);seed=3;
+ const W=[];for(let k=0;k<16;k++)W.push([((rnd()*14)|0)-7||1,((rnd()*14)|0)-7,rnd()*6.28,.3+rnd()*.7]);
+ for(let y=0;y<N;y++)for(let xx=0;xx<N;xx++){let v=0;for(const w of W)v+=w[3]*Math.sin(6.2832*(w[0]*xx+w[1]*y)/N+w[2]);hf[y*N+xx]=v}
+ for(let y=0;y<N;y++)for(let xx=0;xx<N;xx++){const dx=hf[y*N+(xx+1)%N]-hf[y*N+(xx+N-1)%N],dy=hf[((y+1)%N)*N+xx]-hf[((y+N-1)%N)*N+xx],p=(y*N+xx)*4;
+  const nx=-dx*.25,ny=-dy*.25,l=Math.hypot(nx,ny,1);im.data[p]=(nx/l*.5+.5)*255;im.data[p+1]=(ny/l*.5+.5)*255;im.data[p+2]=(1/l*.5+.5)*255;im.data[p+3]=255}
+ x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+
+/* ============ SCENA 3D ============ */
+const W2=(X,Y,yOff=0)=>new THREE.Vector3((X-800)*.1,hAt(X,Y)+yOff,(Y-600)*.1);
+const stage=document.getElementById("stage");
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(MOBILE?1.5:2,devicePixelRatio));renderer.setSize(innerWidth,innerHeight);stage.appendChild(renderer.domElement);
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+const scene=new THREE.Scene();scene.fog=new THREE.Fog("#d2c39c",190,460);
+const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.2,1200);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=1.42;controls.minDistance=4;controls.maxDistance=240;controls.screenSpacePanning=false;
+const HOME={p:new THREE.Vector3(0,118,108),t:new THREE.Vector3(0,0,4)};
+camera.position.copy(HOME.p);controls.target.copy(HOME.t);
+const lin=c=>new THREE.Color(c).convertSRGBToLinear();
+
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+ vertexShader:"varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+ fragmentShader:"varying vec3 vP;void main(){float t=clamp(vP.y*1.5,0.,1.);vec3 c=mix(vec3(.86,.8,.64),vec3(.6,.64,.6),pow(t,.7));if(vP.y<0.)c=vec3(.78,.72,.58);gl_FragColor=vec4(c,1.);}"});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),skyMat);scene.add(sky);
+scene.add(new THREE.HemisphereLight("#efe2c4","#4a3a28",.5));
+const sun=new THREE.DirectionalLight("#ffe8c4",1.45);sun.position.set(-70,110,-45);scene.add(sun);scene.add(sun.target);
+sun.castShadow=true;{const sc=sun.shadow.camera;sc.left=-92;sc.right=92;sc.top=78;sc.bottom=-78;sc.near=1;sc.far=400;sun.shadow.mapSize.set(MOBILE?2048:4096,MOBILE?2048:4096);sun.shadow.bias=-.0004;sun.shadow.normalBias=.06}
+
+let terrain,water,waterN,fx={},ships=[],clouds=[],lakeMeshes=[];
+const radial=(inner,outer)=>{const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d"),gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,inner);gr.addColorStop(1,outer);g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)};
+function cloudTex(){const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");seed=77;
+ for(let i=0;i<46;i++){const X=60+rnd()*136,Y=80+rnd()*96,r=18+rnd()*40,gr=g.createRadialGradient(X,Y,0,X,Y,r);gr.addColorStop(0,"rgba(255,255,255,.55)");gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.beginPath();g.arc(X,Y,r,0,7);g.fill()}
+ return new THREE.CanvasTexture(c)}
+
+function inst(geo,mat,list,shadow=true){if(!list.length)return;const m=new THREE.InstancedMesh(geo,mat,list.length),o=new THREE.Object3D(),c=new THREE.Color();
+ list.forEach((e,k)=>{o.position.set(e[0],e[1],e[2]);o.rotation.set(0,e[3]||0,e[4]||0);o.scale.set(e[5],e[6],e[7]);o.updateMatrix();m.setMatrixAt(k,o.matrix);c.setRGB(e[8],e[9],e[10]).convertSRGBToLinear();m.setColorAt(k,c)});
+ m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m}
+const wx=X=>(X-800)*.1,wz=Y=>(Y-600)*.1;
+
+function buildScene(tex,emi){
+ const SX=MOBILE?480:800,SY=SX*3/4;
+ const geo=new THREE.PlaneGeometry(160,120,SX,SY);geo.rotateX(-Math.PI/2);
+ const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const ix=i%(SX+1),iy=(i/(SX+1))|0;pos.setY(i,hAt(ix/SX*1599,iy/SY*1199))}
+ geo.computeVertexNormals();
+ const map=new THREE.CanvasTexture(tex);map.encoding=THREE.sRGBEncoding;map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const em=new THREE.CanvasTexture(emi);em.encoding=THREE.sRGBEncoding;
+ terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map,emissiveMap:em,emissive:new THREE.Color("#ffffff"),emissiveIntensity:1.4,roughness:.96,metalness:0}));
+ const det=detailTex();terrain.material.onBeforeCompile=sh=>{sh.uniforms.detailMap={value:det};
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D detailMap;").replace("#include <map_fragment>",
+  "#include <map_fragment>\nfloat dd=length(vViewPosition);float dA=texture2D(detailMap,vUv*90.).r,dB=texture2D(detailMap,vUv*420.).g;\ndiffuseColor.rgb*=mix(1.,.72+.56*dA,1.-smoothstep(25.,140.,dd))*mix(1.,.8+.4*dB,1.-smoothstep(4.,35.,dd));")};
+ terrain.castShadow=terrain.receiveShadow=true;scene.add(terrain);
+ // mare e laghi
+ waterN=waterNormals();waterN.repeat.set(130,115);
+ const wmat=new THREE.MeshPhongMaterial({color:lin("#4b736c"),specular:new THREE.Color("#fff0d0"),shininess:120,transparent:true,opacity:.42,normalMap:waterN,normalScale:new THREE.Vector2(.28,.28)});
+ water=new THREE.Mesh(new THREE.PlaneGeometry(900,800),wmat);water.rotation.x=-Math.PI/2;water.position.y=-.04;water.receiveShadow=true;scene.add(water);
+ const deep=new THREE.Mesh(new THREE.PlaneGeometry(900,800),new THREE.MeshStandardMaterial({color:lin("#36575a"),roughness:1}));deep.rotation.x=-Math.PI/2;deep.position.y=-3.22;scene.add(deep);
+ for(const L of LAKES){if(L[4]===1)continue;const g=new THREE.CircleGeometry(1,40);const m=new THREE.Mesh(g,L[4]===3?new THREE.MeshStandardMaterial({color:"#8fe8ff",emissive:"#3fb8e0",emissiveIntensity:.8,transparent:true,opacity:.8,roughness:.1}):L[4]===2?new THREE.MeshPhongMaterial({color:lin("#101a1e"),specular:new THREE.Color("#ffffff"),shininess:120,transparent:true,opacity:.75,normalMap:waterN}):wmat);
+  m.rotation.x=-Math.PI/2;m.position.set(wx(L[0]),L[5],wz(L[1]));m.scale.set(L[2]*.13,L[3]*.13,1);scene.add(m);lakeMeshes.push(m)}
+ // Baia delle Ombre Capovolte
+ const bay=new THREE.Mesh(new THREE.CircleGeometry(5,40),new THREE.MeshStandardMaterial({color:lin("#3a1550"),transparent:true,opacity:.45,roughness:.05}));bay.rotation.x=-Math.PI/2;bay.position.set(wx(715),-.02,wz(815));scene.add(bay);
+ buildTrees();buildTowns();buildExtras();
+ // nuvole
+ const ct=cloudTex();seed=88;
+ for(let i=0;i<26;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ct,color:"#f3e6c6",transparent:true,depthWrite:false,opacity:.6}));const sc=12+rnd()*16;s.scale.set(sc*1.6,sc,1);s.position.set(-110+rnd()*220,30+rnd()*10,-75+rnd()*150);scene.add(s);clouds.push(s)}
+ const ash=new THREE.SpriteMaterial({map:radial("rgba(60,52,52,.75)","rgba(60,52,52,0)"),depthWrite:false});
+ for(let i=0;i<10;i++){const s=new THREE.Sprite(ash.clone());s.position.set(wx(200+rnd()*160),18+rnd()*6,wz(880+rnd()*160));s.scale.set(26,16,1);scene.add(s);clouds.push(s);s.userData.ash=1}
+ // effetti
+ const cp=W2(720,283,1);
+ fx.crystal=new THREE.Sprite(new THREE.SpriteMaterial({map:radial("#ffffffcc","#9fd8ff00"),blending:THREE.AdditiveBlending,depthWrite:false}));fx.crystal.position.copy(cp);fx.crystal.scale.set(10,10,1);scene.add(fx.crystal);
+ const cl=new THREE.PointLight("#bfe6ff",1.2,20);cl.position.copy(cp).add(new THREE.Vector3(0,3,0));scene.add(cl);
+ const ep=W2(268,955,0);
+ fx.lava=new THREE.PointLight("#ff6a20",3,38);fx.lava.position.copy(ep).add(new THREE.Vector3(0,3,0));scene.add(fx.lava);
+ fx.glow=new THREE.Sprite(new THREE.SpriteMaterial({map:radial("#ff8a3acc","#ff300000"),blending:THREE.AdditiveBlending,depthWrite:false}));fx.glow.position.copy(ep).add(new THREE.Vector3(0,1,0));fx.glow.scale.set(10,10,1);scene.add(fx.glow);
+ fx.embers=particles(260,"#ffae4a",.4,()=>[ep.x+(rnd()-.5)*3,ep.y+rnd()*14,ep.z+(rnd()-.5)*3]);fx.embers.top=ep.y+16;fx.embers.base=ep;
+ fx.smoke=[];const smat=new THREE.SpriteMaterial({map:radial("rgba(58,52,54,.7)","rgba(58,52,54,0)"),depthWrite:false});
+ for(let i=0;i<16;i++){const s=new THREE.Sprite(smat.clone());s.userData.k=i/16;scene.add(s);fx.smoke.push(s)}
+ fx.steam=[];const stm=new THREE.SpriteMaterial({map:radial("rgba(255,255,255,.7)","rgba(255,255,255,0)"),depthWrite:false});fx.steamBase=new THREE.Vector3(wx(148),0,wz(986));
+ for(let i=0;i<10;i++){const s=new THREE.Sprite(stm.clone());s.userData.k=i/10;scene.add(s);fx.steam.push(s)}
+ fx.snow=particles(MOBILE?400:800,"#ffffff",.25,()=>[wx(110+rnd()*480),rnd()*18,wz(35+rnd()*240)]);
+ fx.fog=[];const fm=new THREE.SpriteMaterial({map:radial("rgba(214,214,208,.6)","rgba(214,214,208,0)"),depthWrite:false});
+ for(let i=0;i<18;i++){const s=new THREE.Sprite(fm.clone());const X=690+rnd()*240,Y=990+rnd()*175;s.position.set(wx(X),1.4,wz(Y));s.scale.set(12,4,1);s.userData.ph=rnd()*6;scene.add(s);fx.fog.push(s)}
+ for(let i=0;i<12;i++){const s=new THREE.Sprite(fm.clone());let X,Y;do{X=920+rnd()*450;Y=440+rnd()*510}while(regionAt(X,Y)!==4);s.position.set(wx(X),1.2,wz(Y));s.scale.set(14,3.5,1);s.material.opacity=.35;s.userData.ph=rnd()*6;scene.add(s);fx.fog.push(s)}
+ buildShips();
+ renderer.shadowMap.needsUpdate=true;
+}
+function particles(n,color,size,gen){const g=new THREE.BufferGeometry(),a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set(gen(),i*3);g.setAttribute("position",new THREE.BufferAttribute(a,3));
+ const p=new THREE.Points(g,new THREE.PointsMaterial({color,size,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));p.userData.gen=gen;scene.add(p);return p}
+
+/* ============ ALBERI ============ */
+function buildTrees(){
+ seed=55;const broad=[],con=[],max=MOBILE?14000:32000,N=MOBILE?200000:400000;
+ const T={1:[.34,[[.17,.27,.11],[.21,.31,.13],[.15,.24,.1],[.3,.32,.12]]],4:[.4,[[.2,.36,.13],[.24,.4,.15],[.17,.3,.11]]],5:[.55,[[.1,.2,.07],[.13,.25,.08],[.08,.17,.06]]],
+  6:[.3,[[.33,.3,.26],[.28,.26,.24]]],8:[.34,[[.18,.3,.12],[.22,.33,.14]]],3:[.3,[[.25,.38,.16],[.3,.42,.18]]]};
+ for(let k=0;k<N&&broad.length+con.length<max;k++){const X=rnd()*1600,Y=rnd()*1200,i=gi(X,Y),f=FOR[i];if(f<.05||rnd()>f*.75)continue;
+  const r=rgrid[i],h=hAt(X,Y);if(h<.1)continue;const s=.75+rnd()*.6;
+  if(r===2||(r===1&&Y<260&&h>1.1)){const c=[.1+rnd()*.05,.2+rnd()*.06,.14];con.push([wx(X),h-.03,wz(Y),0,0,.2*s,.55*s,.2*s,...c]);continue}
+  const t=T[r]||T[1],c=t[1][(rnd()*t[1].length)|0],z=t[0]*s;
+  broad.push([wx(X),h-.04,wz(Y),rnd()*6,0,z,z*(r===3?1.6:1.05),z,...c])}
+ // Radura dei Sussurri: alberi in cerchi concentrici
+ for(const rr of [10,14,18,22])for(let a=0;a<6.28;a+=3.2/rr){const X=650+Math.cos(a)*rr,Y=440+Math.sin(a)*rr;broad.push([wx(X),hAt(X,Y)-.04,wz(Y),0,0,.3,.36,.3,.16,.28,.12])}
+ // Cerchio delle Radici, Titani di Legno, Albero che Sanguina, Santuario
+ for(let a=0;a<6.28;a+=.45){const X=1475+Math.cos(a)*19,Y=640+Math.sin(a)*19;broad.push([wx(X),hAt(X,Y)-.05,wz(Y),a,0,1.2,1.5,1.2,.1,.2,.07])}
+ for(let a=0;a<6.28;a+=.55){const X=1140+Math.cos(a)*14,Y=520+Math.sin(a)*12;broad.push([wx(X),hAt(X,Y)-.05,wz(Y),a,0,1.3,1.9,1.3,.2,.38,.14])}
+ broad.push([wx(1180),hAt(1180,780)-.05,wz(780),0,0,1.8,2.1,1.8,.62,.08,.08]);
+ broad.push([wx(1340),hAt(1340,1075)-.05,wz(1075),0,0,1.9,2.2,1.9,.12,.22,.08]);
+ const bg=new THREE.IcosahedronGeometry(.5,0).translate(0,.62,0),cg=new THREE.ConeGeometry(.5,1,6).translate(0,.5,0);
+ const mat=new THREE.MeshStandardMaterial({roughness:.9,flatShading:true});
+ inst(bg,mat,broad);inst(cg,mat,con);
+ // tronchi dei giganti
+ const trunks=[];for(const b of broad)if(b[5]>1)trunks.push([b[0],b[1],b[2],0,0,.12*b[5],.7*b[6],.12*b[5],.3,.22,.14]);
+ inst(new THREE.CylinderGeometry(.5,.7,1,7).translate(0,.5,0),mat,trunks);
+}
+
+/* ============ CITTÀ E VILLAGGI ============ */
+function buildTowns(){
+ seed=61;const box=[],roof=[],hut=[],dome=[];
+ const STY={1:{w:[[.88,.84,.74],[.8,.74,.64],[.92,.9,.84]],r:[[.56,.22,.14],[.63,.31,.19],[.46,.21,.16]]},
+  thirim:{w:[[.9,.88,.82],[.84,.8,.72]],r:[[.2,.38,.64],[.8,.64,.24],[.26,.44,.7]]},
+  3:{w:[[.86,.72,.54],[.8,.64,.46],[.9,.8,.64]],r:null},rumbras:{w:[[.94,.92,.86],[.88,.86,.8]],r:null},
+  6:{w:[[.18,.17,.19],[.24,.23,.25],[.3,.29,.3]],r:[[.1,.1,.12],[.14,.13,.16]]},8:{w:[[.86,.82,.72]],r:[[.5,.25,.16]]}};
+ const town=(X0,Y0,R,dens,st,reg,tall)=>{const sp=.3,a0=rnd()*3,n=Math.ceil(R/sp);
+  for(let iy=-n;iy<=n;iy++)for(let ix=-n;ix<=n;ix++){let lx=ix*sp+(rnd()-.5)*.08,lz=iy*sp+(rnd()-.5)*.08;const d=Math.hypot(lx,lz);if(rnd()>Math.exp(-((d/R)**2)*2.2)*dens)continue;
+   const x=wx(X0)+lx*Math.cos(a0)-lz*Math.sin(a0),z=wz(Y0)+lx*Math.sin(a0)+lz*Math.cos(a0),X=x*10+800,Y=z*10+600,i=gi(X,Y);
+   if(rgrid[i]!==reg||H[i]<.08||LAKE[i]>-50||RIV[i]>.3||SLO[i]>1.4)continue;
+   const w=.12+rnd()*.12,dd=.12+rnd()*.12,hh=(.1+rnd()*.14)*(1+(tall||0)*Math.exp(-((d/R)**2)*3)),y=hAt(X,Y)-.05,cw=st.w[(rnd()*st.w.length)|0];
+   box.push([x,y,z,a0,0,w,hh+.05,dd,...cw]);if(st.r)roof.push([x,y+hh+.05,z,a0,0,w*1.05,.1+w*.35,dd*1.05,...st.r[(rnd()*st.r.length)|0]])}};
+ const walls=(X0,Y0,R,col,square)=>{const cx=wx(X0),cz=wz(Y0);const n=Math.round(6.28*R/.22);
+  for(let k=0;k<n;k++){const a=k/n*6.283;let x=cx+Math.cos(a)*R,z=cz+Math.sin(a)*R;if(square){const m=Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));x=cx+Math.cos(a)*R/m;z=cz+Math.sin(a)*R/m}
+   const X=x*10+800,Y=z*10+600;if(hAt(X,Y)<.05)continue;const y=hAt(X,Y)-.1;
+   box.push([x,y,z,-a,0,.06,.32,.24,...col]);if(k%7===0){box.push([x,y,z,0,0,.16,.55,.16,...col]);roof.push([x,y+.55,z,0,0,.2,.22,.2,.35,.3,.3])}}};
+ const keep=(X,Y,w,h,c,rc)=>{const y=hAt(X,Y)-.05;box.push([wx(X),y,wz(Y),.3,0,w,h,w,...c]);if(rc)roof.push([wx(X),y+h,wz(Y),.3,0,w*1.1,w*.9,w*1.1,...rc])};
+ for(const p of PLACES){if(p.t==="land"||p.r===4||p.r===2||p.r===7||p.r===5)continue;const [X,Y]=p.p;
+  let st=STY[p.r]||STY[1];if(p.n==="Thirim")st=STY.thirim;if(p.n==="Rumbras")st=STY.rumbras;
+  const R=p.t==="capital"?2.9:p.t==="city"?1.9:.9;town(X,Y,R,p.t==="minor"?.55:.8,st,p.r,p.t==="capital"?2:.6);
+  if(p.t==="capital"||p.n==="Ithold"){walls(X,Y,R*.95,p.r===6?[.2,.19,.21]:p.r===3?[.84,.72,.54]:[.74,.72,.66],p.n==="Ithold")}
+ }
+ keep(912,345,.55,1.1,[.92,.9,.84],[.82,.66,.26]);keep(697,392,.5,1.3,[.95,.94,.9],[.86,.8,.6]);keep(482,432,.6,.9,[.62,.6,.56],[.3,.3,.32]);
+ for(const [dx,dy] of [[-4,-4],[4,-4],[-4,4],[4,4],[0,0]])keep(808+dx,1048+dy,dx?.22:.5,dx?1.6:1.2,[.12,.11,.13],[.08,.08,.1]);
+ keep(1192,88,.5,.6,[.86,.72,.54],null);dome.push([wx(1192),hAt(1192,88)+.55,wz(88),0,0,.32,.32,.32,.45,.16,.5]);dome.push([wx(1185),hAt(1185,92)+.3,wz(92),0,0,.2,.2,.2,.8,.66,.3]);
+ keep(1445,258,.6,.8,[.96,.95,.9],null);dome.push([wx(1445),hAt(1445,258)+.8,wz(258),0,0,.34,.34,.34,.9,.76,.3]);
+ // stendardi araldici sulle capitali
+ fx.flags=[];const FL={1:["#2a4f9c","#d9b03a"],2:["#d8dde2","#5b6470"],3:["#6a2a7a","#d9b03a"],6:["#151515","#7a1010"],4:["#c9d6c2","#7a8f74"]};
+ for(const p of PLACES){if(!(p.t==="capital"||p.n==="Ithold")||!FL[p.r])continue;let c=FL[p.r];if(p.n==="Rumbras")c=["#f1e6b8","#c99a2a"];
+  const fc=document.createElement("canvas");fc.width=64;fc.height=40;const g=fc.getContext("2d");g.fillStyle=c[0];g.fillRect(0,0,64,40);g.fillStyle=c[1];g.beginPath();g.moveTo(0,0);g.lineTo(64,40);g.lineTo(0,40);g.fill();
+  const [X,Y]=p.p,ox=p.r===2?0:6,y=hAt(X+ox,Y-ox)-.05,pole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.6,5),new THREE.MeshStandardMaterial({color:"#3a2614"}));pole.position.set(wx(X+ox),y+.8,wz(Y-ox));scene.add(pole);
+  const fg=new THREE.Mesh(new THREE.PlaneGeometry(.6,.36,6,1).translate(.3,0,0),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(fc),side:THREE.DoubleSide,roughness:.9}));fg.position.set(wx(X+ox),y+1.42,wz(Y-ox));scene.add(fg);fx.flags.push(fg)}
+ // borghi e villaggi sparsi
+ for(const h of HAMLETS){const [X,Y,r]=h;if(r===5){for(let k=0;k<6;k++){const a=rnd()*6.28,d=rnd()*.5,x=wx(X)+Math.cos(a)*d,z=wz(Y)+Math.sin(a)*d;hut.push([x,hAt(x*10+800,z*10+600)-.03,z,0,0,.13,.17,.13,.42,.32,.2])}continue}
+  town(X,Y,.45,.9,r===6?STY[6]:r===3?STY[3]:STY[1],r)}
+ const V=P("Vulos");for(let k=0;k<26;k++){const a=rnd()*6.28,d=rnd()*1.2,x=wx(V[0])+Math.cos(a)*d,z=wz(V[1])+Math.sin(a)*d;hut.push([x,hAt(x*10+800,z*10+600)-.03,z,0,0,.15,.2,.15,.44,.33,.2])}
+ // palafitte e nidi di Vublus
+ for(let k=0;k<20;k++){const X=1440+rnd()*50,Y=530+rnd()*40;if(regionAt(X,Y)!==5)continue;hut.push([wx(X),hAt(X,Y)+.15,wz(Y),0,0,.14,.18,.14,.4,.3,.18])}
+ const bm=new THREE.MeshStandardMaterial({roughness:.85});
+ inst(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),bm,box);
+ inst(new THREE.ConeGeometry(.71,1,4).rotateY(Math.PI/4).translate(0,.5,0),bm,roof);
+ inst(new THREE.ConeGeometry(.5,1,7).translate(0,.5,0),bm,hut);
+ inst(new THREE.SphereGeometry(.5,14,8,0,6.283,0,1.6),new THREE.MeshStandardMaterial({roughness:.4,metalness:.3}),dome);
+}
+
+/* ============ PONTI, FARI, CRISTALLI, ROVINE, NAVI ============ */
+function buildExtras(){
+ const stone=new THREE.MeshStandardMaterial({color:lin("#a39b8d"),roughness:.9});
+ for(const [a,b] of [[[302,130],[360,110]],[[940,522],[1003,545]],[[1232,495],[1312,492]],[[978,748],[1040,772]],[[775,878],[775,995]]]){
+  const A=new THREE.Vector3(wx(a[0]),1.0,wz(a[1])),B=new THREE.Vector3(wx(b[0]),1.0,wz(b[1])),len=A.distanceTo(B),g=new THREE.Group();
+  g.position.copy(A).lerp(B,.5);g.lookAt(B.x,g.position.y,B.z);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(1.1,.22,len+1.4),stone);g.add(deck);
+  for(const s of [-.5,.5]){const p=new THREE.Mesh(new THREE.BoxGeometry(.1,.28,len+1.4),stone);p.position.set(s,.24,0);g.add(p)}
+  const np=Math.max(2,Math.round(len/1.6));for(let k=1;k<np;k++){const pl=new THREE.Mesh(new THREE.BoxGeometry(.9,4.2,.45),stone);pl.position.set(0,-2.2,-len/2+len*k/np);g.add(pl)}
+  g.traverse(o=>{o.castShadow=o.receiveShadow=true});scene.add(g)}
+ // fari ai porti
+ for(const [X,Y] of [[262,395],[805,872],[1060,872],[1160,300],[250,1020]]){if(hAt(X,Y)<0)continue;const y=hAt(X,Y);const t=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,.9,10),new THREE.MeshStandardMaterial({color:"#f1ece2"}));t.position.set(wx(X),y+.45,wz(Y));t.castShadow=true;scene.add(t);
+  const l=new THREE.Mesh(new THREE.ConeGeometry(.14,.22,10),new THREE.MeshStandardMaterial({color:"#9a2a22"}));l.position.set(wx(X),y+1.0,wz(Y));scene.add(l)}
+ // cristalli della Conca
+ seed=12;const cr=[];for(let k=0;k<34;k++){const a=k/34*6.283+rnd()*.1,rr=3.4+rnd()*.6,X=720+Math.cos(a)*rr*10,Y=283+Math.sin(a)*rr*10;cr.push([wx(X),hAt(X,Y)-.1,wz(Y),rnd()*3,(rnd()-.5)*.6,.16,.5+rnd()*.7,.16,.82,.94,1])}
+ inst(new THREE.OctahedronGeometry(.6,0).translate(0,.5,0),new THREE.MeshStandardMaterial({emissive:"#5ab0ff",emissiveIntensity:.5,roughness:.1,metalness:.2,transparent:true,opacity:.88}),cr);
+ // monoliti del Primo Impatto e rovine di Vublus
+ const mono=[];for(let k=0;k<9;k++){const X=296+rnd()*22,Y=1050+rnd()*20;mono.push([wx(X),hAt(X,Y)-.2,wz(Y),rnd()*3,(rnd()-.5)*.5,.18,.6+rnd()*.6,.12,.07,.06,.07])}
+ for(let k=0;k<28;k++){const pts=[[1480,800],[1420,700],[1500,650],[1400,1080]],c=pts[k%4],X=c[0]+(rnd()-.5)*30,Y=c[1]+(rnd()-.5)*30;if(regionAt(X,Y)!==5)continue;mono.push([wx(X),hAt(X,Y)-.05,wz(Y),rnd()*3,(rnd()-.5)*.3,.2,.12+rnd()*.3,.2,.46,.46,.42])}
+ inst(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),new THREE.MeshStandardMaterial({roughness:.9}),mono);
+ // piattaforme degli elfi tra i Titani di Legno
+ const plat=[];for(let a=0;a<6.28;a+=.55){const X=1140+Math.cos(a)*14,Y=520+Math.sin(a)*12;plat.push([wx(X),hAt(X,Y)+.7+((a*3)%1)*.6,wz(Y),0,0,.7,.05,.7,.62,.5,.32])}
+ inst(new THREE.CylinderGeometry(.5,.5,1,12),new THREE.MeshStandardMaterial({roughness:.8}),plat);
+}
+function buildShips(){
+ const routes=[[[250,470],[150,560],[260,620],[380,600],[300,470]],[[715,800],[640,760],[560,800],[480,860],[470,1000],[620,1060],[655,960],[700,880]],
+  [[1150,365],[1270,420],[1330,440],[1250,445],[1160,395]],[[1050,990],[1200,975],[1255,955],[1150,1050],[980,1010]],[[640,150],[560,215],[450,240],[360,262],[450,222],[560,190]],[[1000,120],[1060,205],[980,232],[930,160]],[[1380,470],[1400,900],[1270,980],[1390,880],[1395,500]]];
+ const hullM=new THREE.MeshStandardMaterial({color:lin("#5b3a22"),roughness:.8}),sailT=(()=>{const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");g.fillStyle="#efe3c2";g.fillRect(0,0,64,64);g.fillStyle="#9e2a1a";for(let i=0;i<4;i++)g.fillRect(i*16+4,0,8,64);return new THREE.CanvasTexture(c)})(),sailM=new THREE.MeshStandardMaterial({map:sailT,side:THREE.DoubleSide,roughness:.9});
+ seed=44;routes.forEach((r,ri)=>{const pts=r.map(p=>new THREE.Vector3(wx(p[0]),.05,wz(p[1])));const curve=new THREE.CatmullRomCurve3(pts,true);
+  for(let k=0;k<2;k++){const g=new THREE.Group();const h=new THREE.Mesh(new THREE.BoxGeometry(.18,.1,.55),hullM);h.position.y=.04;g.add(h);
+   const s=new THREE.Mesh(new THREE.PlaneGeometry(.34,.36),sailM);s.position.set(0,.3,.02);g.add(s);
+   const wake=new THREE.Mesh(new THREE.PlaneGeometry(.22,1),new THREE.MeshBasicMaterial({color:"#e8f4f4",transparent:true,opacity:.35,depthWrite:false}));wake.rotation.x=-Math.PI/2;wake.position.set(0,0,-.7);g.add(wake);
+   g.scale.setScalar(1.3);scene.add(g);ships.push({g,curve,t:rnd(),v:.004+rnd()*.003})}})
+}
+
+/* ============ ETICHETTE E SIMBOLI ============ */
+const labelsEl=document.getElementById("labels");const markers=[],rlabels=[];
+function buildLabels(){
+ for(const [id,R] of Object.entries(REG)){if(!R.label)continue;const el=document.createElement("div");el.className="rl";el.textContent=R.name.toUpperCase();labelsEl.appendChild(el);rlabels.push({el,v:W2(R.label[0],R.label[1],5)})}
+ for(const [t,X,Y] of [["Hic sunt dracones",590,1150],["Terra incognita",1560,1170]]){const el=document.createElement("div");el.className="rl deco";el.textContent=t;labelsEl.appendChild(el);rlabels.push({el,v:new THREE.Vector3(wx(X),1.5,wz(Y))})}
+ PLACES.forEach((P,i)=>{const el=document.createElement("div");el.className="mk "+(P.t==="land"?"land":P.t)+(P.hyp?" hyp":"");el.innerHTML="<b></b><span></span>";el.querySelector("span").textContent=P.n;el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label",P.n);
+  const go=e=>{e.stopPropagation();openPlace(i,true)};el.addEventListener("click",go);el.addEventListener("keydown",e=>{if(e.key==="Enter")go(e)});
+  labelsEl.appendChild(el);markers.push({el,P,v:W2(P.p[0],P.p[1],P.t==="land"?1.2:.6)})});
+}
+const tmp=new THREE.Vector3();
+function updateLabels(){
+ const w=innerWidth,h=innerHeight,dist=camera.position.distanceTo(controls.target);
+ const showCity=tCity.checked,showLand=tLand.checked;
+ for(const m of markers){
+  const isLand=m.P.t==="land";if((isLand&&!showLand)||(!isLand&&!showCity)){m.el.style.display="none";continue}
+  tmp.copy(m.v).project(camera);if(tmp.z>1||Math.abs(tmp.x)>1.1||Math.abs(tmp.y)>1.1){m.el.style.display="none";continue}
+  m.el.style.display="";const sx=(tmp.x+1)/2*w,sy=(1-tmp.y)/2*h;
+  m.el.style.transform=`translate(${sx}px,${sy}px) translate(-50%,-8px)`;
+  const lim=m.P.t==="capital"?260:m.P.t==="city"?120:m.P.t==="minor"?60:70;
+  m.el.classList.toggle("hidetext",dist>lim&&!m.el.classList.contains("sel"));
+  m.el.style.zIndex=String(1000-Math.round(tmp.z*1000));
+ }
+ for(const r of rlabels){tmp.copy(r.v).project(camera);if(tmp.z>1){r.el.style.display="none";continue}r.el.style.display="";
+  r.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) translate(-50%,-50%)`;r.el.style.opacity=dist<45?.25:1;r.el.style.fontSize=(dist>150?18:24)+"px"}
+}
+
+/* ============ PANNELLO ============ */
+const panel=document.getElementById("panel"),pbody=document.getElementById("pbody"),nav=document.getElementById("nav"),pbtn=document.getElementById("pbtn");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const typeName={capital:"Capitale / luogo principale",city:"Città",minor:"Insediamento minore",land:"Luogo misterioso"};
+function showPanel(html){pbody.innerHTML=html;pbody.scrollTop=0;panel.classList.remove("closed");pbtn.style.display="none";
+ pbody.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>openPlace(+b.dataset.place,true));
+ pbody.querySelectorAll("[data-reg]").forEach(b=>b.onclick=()=>openRegion(+b.dataset.reg,true))}
+function setNav(id){nav.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.r===id)))}
+function placeList(ids){return `<ul class="places">${ids.map(i=>{const P=PLACES[i];return `<li><button data-place="${i}"><span class="dot ${P.t==="land"?"land":P.t}"></span>${esc(P.n)}<small>${P.t==="land"?"mistero":P.t==="capital"?"capitale":P.t==="city"?"città":"minore"}${P.hyp?" *":""}</small></button></li>`}).join("")}</ul>`}
+
+function openWorld(fly){
+ setNav(0);markers.forEach(m=>m.el.classList.remove("sel"));
+ showPanel(`<div class="kind">Il continente</div><h2>Emberward</h2>
+ <p class="motto">«La Terra che Custodisce la Prima Fiamma.»</p>
+ <p>Una terra antica, forgiata dalle divinità e modellata da guerre, alleanze e popoli diversissimi: uomini, nani, elfi, uomini bestia, tiefling e aasimar commerciano, stringono patti o combattono per ciò che considerano sacro.</p>
+ <h3>Le regioni</h3><ul class="places">${Object.entries(REG).filter(([i])=>i!=="8").map(([i,R])=>`<li><button data-reg="${i}"><span class="dot" style="background:${R.color}"></span>${R.name}<small>${esc(R.cap||"")}</small></button></li>`).join("")}</ul>
+ <h3>Le Sette Divinità Primordiali</h3>
+ <p>Eldor, il Primo Creatore, spezzò il proprio cuore in sette frammenti. Dopo la Guerra Celeste si sacrificò: la sua anima divenne la magia, e gli dèi si ritirarono oltre il Velo Celeste.</p>
+ <div class="gods">${GODS.map(g=>`<div><b>${g[0]}</b>${g[1]}</div>`).join("")}</div>
+ <h3>La magia</h3>
+ <p>Ogni creatura nasce con una Scintilla di Eldor. Con lo studio e l'allenamento l'essenza si addensa nel Cuore d'Essenza, una Gemma che cresce con il portatore. I Caccia Gemme la strappano dai corpi; chi sopravvive diventa uno Spettro, senza magia e con la Cicatrice di Cristallo.</p>
+ <p class="note">I diamanti viola sono i luoghi misteriosi. L'asterisco (*) segna i luoghi che il manuale cita ma la mappa non disegna: la loro posizione è ipotetica.</p>`);
+ if(fly)flyTo(HOME.t,HOME.p);
+ try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+}
+function openRegion(id,fly){
+ const R=REG[id];setNav(id);markers.forEach(m=>m.el.classList.remove("sel"));
+ const ids=PLACES.map((P,i)=>P.r===id?i:-1).filter(i=>i>=0);
+ const cities=ids.filter(i=>PLACES[i].t!=="land"),lands=ids.filter(i=>PLACES[i].t==="land");
+ showPanel(`<div class="kind"><i style="background:${R.color}"></i>Regione</div><h2>${R.name}</h2><p class="motto">${esc(R.motto)}</p>
+ ${R.facts.length?`<dl>${R.facts.map(f=>`<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join("")}</dl>`:""}
+ ${R.desc.map(p=>`<p>${esc(p)}</p>`).join("")}
+ ${cities.length?`<h3>Città e luoghi abitati</h3>${placeList(cities)}`:""}
+ ${lands.length?`<h3>Luoghi misteriosi</h3>${placeList(lands)}`:""}
+ <button class="back" data-reg-world>← Tutto il continente</button>`);
+ pbody.querySelector("[data-reg-world]").onclick=()=>openWorld(true);
+ if(fly){const t=W2(R.at[0],R.at[1]);t.y=0;flyTo(t,null,R.zoom)}
+ try{history.replaceState(null,"","#"+R.key)}catch(e){}
+}
+function openPlace(i,fly){
+ const P=PLACES[i],R=REG[P.r];setNav(P.r);
+ markers.forEach((m,k)=>m.el.classList.toggle("sel",k===i));
+ showPanel(`<div class="kind"><i style="background:${R.color}"></i>${typeName[P.t]} · ${R.name}</div><h2>${esc(P.n)}</h2>
+ <p>${esc(P.d)}</p>${P.hyp?`<p class="note">* Posizione ipotetica: il manuale cita questo luogo ma la mappa non lo disegna.</p>`:""}
+ <button class="back" data-reg="${P.r}">← ${R.name}</button>`);
+ if(fly){const t=W2(P.p[0],P.p[1]);flyTo(t,null,P.t==="capital"&&P.r===7?40:26)}
+}
+pbtn.onclick=()=>{panel.classList.remove("closed");pbtn.style.display="none"};
+document.getElementById("pclose").onclick=()=>{panel.classList.add("closed");pbtn.style.display="block"};
+document.getElementById("home").onclick=()=>openWorld(true);
+nav.innerHTML=`<button data-r="0">Panoramica</button>`+Object.entries(REG).filter(([i])=>i!=="8").map(([i,R])=>`<button data-r="${i}"><i style="background:${R.color}"></i>${R.name}</button>`).join("");
+nav.querySelectorAll("button").forEach(b=>b.onclick=()=>+b.dataset.r?openRegion(+b.dataset.r,true):openWorld(true));
+
+/* ============ VOLO DELLA CAMERA ============ */
+let fly=null;
+function flyTo(target,pos,dist){
+ if(!pos){const dir=camera.position.clone().sub(controls.target);dir.y=0;if(dir.lengthSq()<1)dir.set(0,0,1);dir.normalize();pos=target.clone().add(dir.multiplyScalar(dist*.62)).add(new THREE.Vector3(0,dist*.8,0))}
+ fly={t0:performance.now(),fp:camera.position.clone(),ft:controls.target.clone(),tp:pos.clone(),tt:target.clone()}
+}
+
+/* ============ INTERAZIONE ============ */
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY];fly=null});
+renderer.domElement.addEventListener("pointerup",e=>{if(!down||!terrain||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+ const rc=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-rc.left)/rc.width*2-1,-((e.clientY-rc.top)/rc.height)*2+1);ray.setFromCamera(mouse,camera);
+ const hit=ray.intersectObject(terrain)[0];if(!hit||hit.point.y<0)return;const r=regionAt(hit.point.x*10+800,hit.point.z*10+600);
+ if(r&&r!==8)openRegion(r,true);else if(r===8)openRegion(8,false)});
+const tCity=document.getElementById("tCity"),tLand=document.getElementById("tLand"),tFx=document.getElementById("tFx"),tRot=document.getElementById("tRot"),tCloud=document.getElementById("tCloud");
+tFx.onchange=()=>{const v=tFx.checked;[fx.embers,fx.snow,...fx.fog,...fx.smoke,...fx.steam].forEach(o=>o.visible=v)};
+tCloud.onchange=()=>clouds.forEach(c=>c.visible=tCloud.checked);
+tRot.onchange=()=>{controls.autoRotate=tRot.checked;controls.autoRotateSpeed=.5};
+function frame(){camera.aspect=innerWidth/innerHeight;const Pw=innerWidth>760&&!panel.classList.contains("closed")?Math.min(414,innerWidth*.35):0;
+ if(Pw)camera.setViewOffset(innerWidth+Pw,innerHeight,Pw,0,innerWidth,innerHeight);else camera.clearViewOffset();camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+addEventListener("resize",frame);new MutationObserver(frame).observe(panel,{attributes:true,attributeFilter:["class"]});
+if(MOBILE){HOME.p.set(0,170,150);camera.position.copy(HOME.p)}
+
+/* ============ ANIMAZIONE ============ */
+const crose=document.getElementById("crose");
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;let last=0;
+function animate(now){
+ requestAnimationFrame(animate);const t=now/1000,dt=Math.min(.05,(now-last)/1000||0);last=now;
+ if(fly){const k=Math.min(1,(now-fly.t0)/1400),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;camera.position.lerpVectors(fly.fp,fly.tp,e);controls.target.lerpVectors(fly.ft,fly.tt,e);if(k>=1)fly=null}
+ controls.update();sky.position.copy(camera.position);
+ const camY=camera.position.y;
+ for(const c of clouds){const base=c.userData.ash?.7:.6;c.material.opacity=base*clamp((camY-c.position.y-(c.userData.ash?4:6))/(c.userData.ash?20:30),0,1);if(!reduce&&!c.userData.ash){c.position.x+=dt*.6;if(c.position.x>115)c.position.x=-115}}
+ if(!reduce){
+  waterN.offset.x+=dt*.006;waterN.offset.y+=dt*.004;
+  for(const s of ships){s.t=(s.t+s.v*dt)%1;const p=s.curve.getPointAt(s.t),q=s.curve.getPointAt((s.t+.002)%1);s.g.position.copy(p);s.g.lookAt(q.x,p.y,q.z)}
+  if(tFx.checked){
+   const ea=fx.embers.geometry.attributes.position;for(let i=0;i<ea.count;i++){let y=ea.getY(i)+.06+(i%5)*.012;if(y>fx.embers.top){const g=fx.embers.userData.gen();ea.setXYZ(i,g[0],fx.embers.base.y,g[2]);continue}ea.setY(i,y);ea.setX(i,ea.getX(i)+Math.sin(t+i)*.01)}ea.needsUpdate=true;
+   const sa=fx.snow.geometry.attributes.position;for(let i=0;i<sa.count;i++){let y=sa.getY(i)-.05;if(y<0)y=18;sa.setY(i,y);sa.setX(i,sa.getX(i)+Math.sin(t*.7+i)*.012)}sa.needsUpdate=true;
+   for(const s of fx.smoke){const k=(s.userData.k+t*.035)%1;s.position.set(fx.embers.base.x+Math.sin(k*5+s.userData.k*9)*2+k*8,fx.embers.base.y+1.5+k*18,fx.embers.base.z-k*5);const sc=3+k*13;s.scale.set(sc,sc,1);s.material.opacity=(1-k)*.85}
+   for(const s of fx.steam){const k=(s.userData.k+t*.06)%1;s.position.set(fx.steamBase.x+k*1.5,.5+k*12,fx.steamBase.z);const sc=1.5+k*6;s.scale.set(sc,sc,1);s.material.opacity=(1-k)*.8}
+   for(const s of fx.fog)s.position.x+=Math.sin(t*.2+s.userData.ph)*.005;
+   fx.flags.forEach((f,i)=>{f.rotation.y=.5+Math.sin(t*1.3+i)*.35});
+  }
+  fx.crystal.material.opacity=.65+.3*Math.sin(t*1.5);fx.lava.intensity=2.6+Math.sin(t*3.1)*.6+Math.sin(t*7.3)*.25;fx.glow.material.opacity=.7+.25*Math.sin(t*2.7);
+ }
+ renderer.render(scene,camera);updateLabels();crose.setAttribute("transform",`rotate(${controls.getAzimuthalAngle()*57.2958})`);
+}
+
+/* ============ AVVIO ============ */
+const lmsg=document.getElementById("lmsg"),lbar=document.getElementById("lbar");
+const msg=(m,p)=>{lmsg.textContent=m;lbar.style.width=p+"%"};
+(async()=>{
+ try{
+  TW=Math.min(TW,renderer.capabilities.maxTextureSize);TH=TW*3/4;TS=1600/TW;
+  await tick();await generate(msg);pickHamlets();makeLava();
+  const tex=await paintTexture(msg);msg("Tracciando strade, campi e città…",80);await tick();
+  paintDetails(tex);const emi=paintEmissive();msg("Costruendo il mondo in 3D…",88);await tick();
+  buildScene(tex,emi);buildLabels();
+  const key=location.hash.slice(1),hit=Object.entries(REG).find(([,R])=>R.key===key);
+  if(hit)openRegion(+hit[0],true);else openWorld(false);
+  frame();requestAnimationFrame(animate);document.getElementById("load").classList.add("gone");
+ }catch(err){lmsg.textContent="Errore durante la creazione della mappa: "+err.message;console.error(err)}
+})();
+addEventListener("hashchange",()=>{const key=location.hash.slice(1),hit=Object.entries(REG).find(([,R])=>R.key===key);if(hit)openRegion(+hit[0],true)});
+}
+</script>
+</body>
+</html>
